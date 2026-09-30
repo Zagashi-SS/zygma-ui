@@ -1,0 +1,242 @@
+/*
+ * El grupo de botones: <x-zygma-group> y <x-zygma-segmented>.
+ *
+ * Una sola mecánica sirve a los dos. El grupo pone el marco —borde, fondo y
+ * redondeo— y los hijos pierden el suyo salvo en los extremos; entre dos
+ * hijos va un filete, no dos pegados. Lo que se mete dentro es cosa de quien
+ * lo usa: botones, un campo, un contador, un desplegable.
+ *
+ * Los dos componentes la inyectan con `@once('zygma-ui-group-styles')`, con id
+ * y no a secas: `@once` sin id marca el SITIO de la llamada, así que dos
+ * archivos distintos que piden la misma hoja la pagan cada uno. El id es lo
+ * que hace que la segunda vez no haga nada.
+ *
+ * Contrato: --ui-line, --ui-panel, --ui-panel-alt, --ui-content,
+ * --ui-content-muted, --ui-primary-500, --ui-shadow-sm.
+ */
+.zygma-group {
+    display: inline-flex;
+    align-items: stretch;
+    border: 1px solid var(--ui-line, #d4d2cf);
+    border-radius: var(--zygma-group-radio);
+    background-color: var(--ui-panel, #fff);
+    box-shadow: var(--ui-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06));
+}
+
+/* Los dos tamaños son los del botón, para que un `<x-zygma-btn size="md">`
+   dentro de un grupo `md` case con la esquina en vez de asomar por ella. */
+.zygma-group-sm {
+    --zygma-group-radio: 0.375rem;
+}
+
+.zygma-group-md {
+    --zygma-group-radio: 0.5rem;
+}
+
+/* El redondeo, sólo en los extremos. Las cuatro reglas van con `:not()` y no
+   con un `border-radius: 0` general: así todas pesan lo mismo (0-2-0) y
+   ninguna depende del orden en que la hoja de Tailwind escribió `rounded-md`.
+   Un hijo único casa con las dos y conserva las cuatro esquinas.
+
+   El radio interior descuenta el borde del grupo: sin ese píxel, la esquina
+   del hijo se sale de la curva del marco y se ve un diente. */
+.zygma-group > :not(:first-child) {
+    border-start-start-radius: 0;
+    border-end-start-radius: 0;
+}
+
+.zygma-group > :not(:last-child) {
+    border-start-end-radius: 0;
+    border-end-end-radius: 0;
+}
+
+.zygma-group > :first-child {
+    border-start-start-radius: calc(var(--zygma-group-radio) - 1px);
+    border-end-start-radius: calc(var(--zygma-group-radio) - 1px);
+}
+
+.zygma-group > :last-child {
+    border-start-end-radius: calc(var(--zygma-group-radio) - 1px);
+    border-end-end-radius: calc(var(--zygma-group-radio) - 1px);
+}
+
+.zygma-group > * + * {
+    border-inline-start: 1px solid var(--ui-line, #d4d2cf);
+}
+
+/* Un botón del paquete sube un píxel al pasar el puntero. Suelto es un acuse
+   de recibo; dentro de un marco es una pieza que se sale de su hueco y deja
+   un agujero. Dentro del grupo, el acuse lo da el fondo. */
+.zygma-group .zygma-btn:hover {
+    transform: none;
+    translate: none;
+}
+
+/* Un campo dentro del grupo pierde su marco, porque el del grupo ya está.
+   Va en `:where()` —especificidad cero— para que cualquier clase que traiga
+   quien lo usa gane sin pelear. El anillo de foco se dibuja hacia dentro:
+   hacia fuera se saldría de la caja del grupo. */
+.zygma-group :where(input, select) {
+    border: 0;
+    background-color: transparent;
+}
+
+.zygma-group :where(input, select):focus-visible {
+    outline-offset: -2px;
+}
+
+/* ── El segmentado ──
+   Un `<label>` por opción con su radio escondido dentro. El radio nativo trae
+   gratis las flechas del teclado, el grupo de foco único y `wire:model`; lo
+   que se pinta es la etiqueta.
+
+   Y no se pinta como el grupo de acciones, a propósito: aquí no hay filete
+   entre opciones. La pista va hundida y el elegido es una ficha levantada
+   encima, que es lo que hace que se lea de un vistazo. Con filetes, el borde
+   de la ficha compite con ellos y la pista se ve rayada. */
+.zygma-segmented {
+    background-color: var(--ui-panel-alt, #e6e4e1);
+    padding: 3px;
+}
+
+.zygma-segmented > * + * {
+    border-inline-start: 0;
+}
+
+/* El redondeo uniforme de la ficha gana a las reglas de extremos del grupo por
+   especificidad (0-2-1 contra 0-2-0), no por orden. */
+.zygma-group.zygma-segmented > :is(label, a) {
+    border-radius: calc(var(--zygma-group-radio) - 2px);
+}
+
+/* La pista mide lo mismo que un grupo de acciones del mismo tamaño: el alto
+   que le quitan el relleno y el borde se lo descuenta la opción. Si no, dos
+   piezas hermanas quedan desalineadas por seis píxeles. */
+.zygma-group-sm.zygma-segmented .zygma-segmento {
+    height: 1.625rem;
+}
+
+.zygma-group-md.zygma-segmented .zygma-segmento {
+    height: 2rem;
+}
+.zygma-segmento {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    cursor: pointer;
+    white-space: nowrap;
+    font-size: 0.875rem;
+    /* El peso NO cambia al elegir: el texto en negrita es más ancho, y con el
+       ancho cambiando el grupo entero da un salto cada vez que se pulsa. La
+       diferencia la hacen el fondo y el color. */
+    font-weight: 500;
+    color: var(--ui-content-muted, #4b4a48);
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.zygma-group-sm .zygma-segmento {
+    height: 2rem;
+    padding-inline: 0.75rem;
+}
+
+.zygma-group-md .zygma-segmento {
+    height: 2.375rem;
+    padding-inline: 1rem;
+}
+
+/* Sobre la pista hundida el realce va hacia arriba, no hacia abajo: acercarse
+   al color de la ficha es lo que dice «esto se puede elegir». */
+.zygma-segmento:hover {
+    background-color: color-mix(in srgb, var(--ui-panel, #fff) 55%, transparent);
+    color: var(--ui-content, #1c1b1a);
+}
+
+/* Elegido. `:has(:checked)` para el radio y `[aria-current]` para cuando las
+   opciones son enlaces —un filtro que vive en la URL—: los dos se pintan
+   igual porque los dos significan lo mismo. */
+.zygma-segmento:has(:checked),
+.zygma-segmento[aria-current] {
+    background-color: var(--ui-panel, #fff);
+    color: var(--ui-content, #1c1b1a);
+    box-shadow: var(--ui-shadow-sm, 0 1px 2px rgba(0, 0, 0, 0.06));
+}
+
+.zygma-segmento:has(:focus-visible) {
+    outline: 2px solid var(--ui-primary-500, #c44000);
+    outline-offset: -2px;
+}
+
+/* El icono de una opción llega como lo escriba quien la define, y `@svg(...)`
+   sin clase renderiza un SVG sin tamaño. Se respeta el que traiga. */
+.zygma-segmento svg:not([class*="size-"]):not([width]) {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}
+
+/* ── Píldoras ──
+   La otra forma de elegir uno, para cuando las opciones son muchas y no caben
+   en una línea: un filtro por cuenta, un selector de icono.
+
+   No lleva `zygma-group` a propósito. Una pista con una ficha que envuelve a dos
+   renglones no significa nada; aquí no hay pieza única, hay piezas sueltas con
+   aire entre ellas, y cada una con su marco. Sin la clase del grupo, ninguna
+   de sus reglas de marco y redondeo hay que deshacerla después.
+
+   Lo elegido lleva el acento de marca y no el gris de la ficha: el acento
+   significa SELECCIÓN, que es exactamente lo que es (D18). */
+.zygma-pildoras {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.zygma-pildoras .zygma-segmento {
+    height: auto;
+    border: 1px solid var(--ui-line, #d4d2cf);
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+    color: var(--ui-content-subtle, #666462);
+    transition:
+        border-color 0.15s ease,
+        background-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.zygma-group-md.zygma-pildoras .zygma-segmento {
+    padding: 0.5rem 1rem;
+    font-size: 0.875rem;
+}
+
+/* Solo el icono: la píldora se vuelve cuadrada y el rótulo se va a `sr-only`,
+   que es lo que la sigue nombrando para un lector de pantalla. Es el selector
+   de icono de una cuenta o de un parentesco. */
+.zygma-pildoras-iconos .zygma-segmento {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+}
+
+.zygma-pildoras .zygma-segmento:hover {
+    border-color: var(--ui-content-subtle, #666462);
+    background-color: transparent;
+    color: var(--ui-content, #1c1b1a);
+}
+
+.zygma-pildoras .zygma-segmento:has(:checked),
+.zygma-pildoras .zygma-segmento[aria-current] {
+    border-color: var(--ui-primary-500, #c44000);
+    background-color: color-mix(in srgb, var(--ui-primary-500, #c44000) 10%, transparent);
+    color: var(--ui-primary-500, #c44000);
+    box-shadow: none;
+}
+
+.zygma-pildoras .zygma-segmento svg:not([class*="size-"]):not([width]) {
+    width: 1rem;
+    height: 1rem;
+}

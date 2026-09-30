@@ -1,0 +1,197 @@
+/* ── Lienzo de flujo ──
+   El escenario de arriba es una vitrina: tiene resplandor y viñeta porque su
+   trabajo es presentar una pieza. Un flujo no se presenta, se lee, y ahí el
+   resplandor compite con las cajas y el degradado tiñe las líneas.
+
+   Así que el lienzo es sólo la rejilla: puntos regulares, más marcados que los
+   del escenario, que dan escala al arrastre —se ve cuánto te has movido— y no
+   pintan nada más. Es lo que hace cualquier visor de grafos, y por la misma
+   razón. */
+.zygma-lienzo {
+    background-color: var(--ui-canvas);
+    background-image: radial-gradient(
+        circle,
+        var(--ui-dot-grid) 1px,
+        transparent 1px
+    );
+    background-size: 20px 20px;
+}
+
+/* ── Trazos de una arista ──
+   Cuatro, y el conjunto está cerrado a propósito: cada trazo más es una
+   decisión más que tomar en cada diagrama, y un componente de documentación
+   que pide decisiones deja de usarse.
+
+   Viven aquí y no como atributos sueltos en la vista porque la leyenda de la
+   página los usa también: si el punteado cambia, cambia en los dos sitios o
+   la leyenda empieza a mentir. */
+.zygma-arista {
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    /* El color sale de una variable con respaldo, no de una utilidad: elegir
+       una rama es entonces redefinir la variable, y no conmutar clases de
+       Tailwind desde JavaScript —que además no las generaría, porque el
+       compilador lee el código fuente y no lo que el navegador construye. */
+    stroke: var(--zygma-trazo, var(--ui-line-strong));
+    transition:
+        stroke 0.25s ease,
+        opacity 0.25s ease;
+}
+
+/* Una dependencia, no un paso: de dónde sale el dato, qué lo valida. */
+.zygma-arista--punteado {
+    stroke-dasharray: 1 5;
+}
+
+/* Una rama que existe pero no se tomó en esta ejecución. Más fina y no sólo
+   más tenue: sobre fondo claro la opacidad sola la borraba, y una rama que no
+   se ve no documenta que el proceso la tiene. */
+.zygma-arista--debil {
+    opacity: 0.45;
+    stroke-width: 1;
+}
+
+/* Por aquí está pasando algo ahora mismo. El guion es la base, quieta; lo
+   que dice hacia dónde va es el haz de abajo, que recorre la misma ruta. */
+.zygma-arista--vivo {
+    stroke-dasharray: 6 8;
+}
+
+/* ── El haz ──
+   Un tramo corto y brillante que recorre la arista de principio a fin, sin
+   parar. Es una segunda `<path>` con la misma ruta y `pathLength="100"`:
+   con la longitud normalizada, un guion de 18 y un hueco de 100 dejan un solo
+   tramo visible, y desplazar el patrón de 118 a 18 lo lleva del arranque al
+   final cueste lo que cueste la arista.
+
+   El color es el de la rama elegida si la hay, y si no el de «en curso»:
+   `--zygma-trazo` cae en cascada desde `.zygma-elegido`, igual que en la línea
+   de base. El resplandor es un `drop-shadow` del mismo color. */
+.zygma-haz {
+    fill: none;
+    stroke: var(--zygma-trazo, var(--ui-info));
+    stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 18 100;
+    stroke-dashoffset: 118;
+    filter: drop-shadow(0 0 3px var(--zygma-trazo, var(--ui-info)));
+    animation: zygma-haz-recorre 1.6s linear infinite;
+}
+
+@keyframes zygma-haz-recorre {
+    to {
+        stroke-dashoffset: 18;
+    }
+}
+
+/* ── El camino elegido ──
+   Un flujo con ramas deja elegir cuál se sigue, y lo que se resalta es el
+   camino entero: el tronco hasta la bifurcación más la rama, en el color de
+   esa rama. Lo que queda fuera no se esconde —el proceso lo tiene— sino que
+   se apaga.
+
+   Dos clases en vez de `!important`: `.zygma-lienzo .zygma-elegido` es 0-2-0 y
+   gana a la utilidad de Tailwind que puso el borde, sin pelearse con ella. */
+.zygma-lienzo .zygma-elegido {
+    --zygma-trazo: var(--zygma-rama);
+}
+
+.zygma-lienzo .zygma-nodo-elegido {
+    border-color: var(--zygma-rama);
+}
+
+/* ── La compuerta ──
+   Aprobar un nodo deja pasar la señal: la arista que le llega y las de aguas
+   abajo se encienden en verde y llevan el haz; el nodo aprobado y los que
+   esperaban cambian de borde. Va después de `.zygma-elegido` para que, con una
+   rama elegida, la aprobación gane. */
+.zygma-lienzo .zygma-encendido {
+    --zygma-trazo: var(--ui-success);
+}
+
+.zygma-lienzo .zygma-nodo-aprobado {
+    border-color: color-mix(in srgb, var(--ui-success) 45%, transparent);
+}
+
+.zygma-lienzo .zygma-nodo-corriendo {
+    border-color: color-mix(in srgb, var(--ui-info) 50%, transparent);
+}
+
+.zygma-apagado {
+    opacity: 0.2;
+}
+
+.zygma-nodo {
+    transition:
+        opacity 0.25s ease,
+        border-color 0.25s ease;
+}
+
+/* ── Nodo en curso ──
+   Una luz que recorre el borde. Es un cónico que gira detrás de la caja,
+   recortado a la anchura del borde con dos máscaras que se restan: la de
+   fuera cubre todo, la de dentro se descuenta, y queda el filete.
+
+   El ángulo se anima y no el elemento: rotar el pseudo-elemento rotaría
+   también su máscara, y el filete dejaría de seguir la esquina. Por eso
+   `@property`, que es lo que hace interpolable una custom property. */
+@property --zygma-giro {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.zygma-nodo-vivo::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    padding: 1px;
+    background: conic-gradient(
+        from var(--zygma-giro),
+        transparent 0turn,
+        var(--ui-info) 0.1turn,
+        transparent 0.22turn
+    );
+    mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+    mask-composite: exclude;
+    animation: zygma-nodo-gira 2.4s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes zygma-nodo-gira {
+    to {
+        --zygma-giro: 360deg;
+    }
+}
+
+/* Un diagrama no es un vídeo: quien pide menos movimiento se queda con la
+   misma información, sólo que quieta. El trazo vivo conserva su guion, que
+   es lo que lo distingue del sólido. */
+@media (prefers-reduced-motion: reduce) {
+    .zygma-nodo-vivo::after {
+        animation: none;
+    }
+
+    /* El haz sólo existe moviéndose; quieto sería una mancha en la línea. El
+       guion de base sigue ahí, que es lo que distingue al trazo vivo. */
+    .zygma-haz {
+        display: none;
+    }
+}
+
+/* ── El icono de un nodo ──
+   Lo elige quien escribe el flujo, así que llega sin tamaño: el consumidor no
+   puede saberlo porque cambia con la vista, y la caja que lo envuelve sí. */
+.zygma-flow-icono {
+    display: block;
+}
+
+.zygma-flow-icono > svg {
+    width: 100%;
+    height: 100%;
+}

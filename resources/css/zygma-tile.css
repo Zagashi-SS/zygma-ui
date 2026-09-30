@@ -1,0 +1,338 @@
+/*
+ * El distintivo de tono: <x-zygma-tile>.
+ *
+ * Todo sale de `currentColor`. El componente pone el color con una utilidad
+ * —`text-danger`, `text-info`— y esta hoja deriva de ahí el borde, el tinte y
+ * el halo. Es la misma idea que el punto del badge de la app de origen: si el icono
+ * y su caja salen del mismo color, no pueden divergir.
+ *
+ * El tinte es una luz radial que nace en el glifo y muere antes del borde. Un
+ * tinte plano se lee como un fondo; uno que se desvanece se lee como luz que
+ * sale de algo, y eso es lo que un distintivo tiene que decir: aquí hay algo,
+ * y es de este color.
+ *
+ * La luz tiene relieve: la caja se lee hacia fuera en los dos temas. Cómo lo
+ * consigue en claro, donde el mismo tinte la hundía, está en `.zygma-tile`.
+ *
+ * Contrato: --ui-panel, --ui-glint-edge, --ui-content-muted, --ui-relief.
+ */
+
+/* El color de un azulejo sin tono. Va en la capa `components` a propósito:
+ * Tailwind escribe sus utilidades en `@layer utilities`, y en el cascade una
+ * regla sin capa le gana a cualquier regla con capa aunque tenga especificidad
+ * cero —`:where()` no sirve de nada aquí—. En `components`, que queda por
+ * debajo de `utilities`, le ganan `text-danger` del propio componente y
+ * `text-(--ui-primary-500)` de quien pinta la marca, sin depender del orden. */
+@layer components {
+    .zygma-tile {
+        color: var(--ui-content-muted, #6b7280);
+    }
+}
+
+.zygma-tile {
+    /* De dónde sale la luz. Desde la esquina superior izquierda por defecto:
+       es como entra la luz en una lista, y lo mismo que hace el toggle-card de
+       la app de origen —el tinte en diagonal desde el icono—. El prop `light` la
+       centra o la lleva a otro borde, y el componente escribe estas seis
+       variables: el punto de la luz (x, y), su espejo empujado hacia el borde
+       (mx, my) y de qué lado viene (lx, ly, entre -1 y 1). */
+    --zygma-tile-x: 22%;
+    --zygma-tile-y: 22%;
+    --zygma-tile-mx: 89.2%;
+    --zygma-tile-my: 89.2%;
+    --zygma-tile-lx: -1;
+    --zygma-tile-ly: -1;
+
+    /* El relieve. En oscuro el color ACLARA el punto donde nace la luz y la
+       caja se lee hacia fuera. En claro el mismo color lo OSCURECE: una sombra
+       arriba se lee como un hueco y la caja parecía abollada. Así que en
+       claro el color se va al espejo —abajo, donde cae la sombra de algo que
+       sobresale— y del lado de la luz queda un canto blanco.
+
+       El paquete no sabe en qué tema está; lo dice el token `--ui-relief`, 1
+       en un tema claro y 0 en uno oscuro. Sin él vale 0 y la caja se queda
+       como estaba. Todo lo que depende del tema se interpola con él, así que
+       no hay una regla para cada tema: hay una sola con un número. */
+    --zygma-tile-r: var(--ui-relief, 0);
+    --zygma-tile-luz:
+        calc(var(--zygma-tile-x) + (var(--zygma-tile-mx) - var(--zygma-tile-x)) * var(--zygma-tile-r))
+        calc(var(--zygma-tile-y) + (var(--zygma-tile-my) - var(--zygma-tile-y)) * var(--zygma-tile-r));
+
+    /* El tinte, en una variable: los efectos lo apilan bajo lo suyo y así no
+       se escribe cuatro veces. */
+    --zygma-tile-capa: radial-gradient(
+        circle at var(--zygma-tile-luz),
+        color-mix(in srgb, currentColor 28%, transparent) 0%,
+        color-mix(in srgb, currentColor 9%, transparent) 62%,
+        transparent 100%
+    );
+
+    /* El canto y la sombra corta del relieve: los dos con el desplazamiento
+       contrario a la luz, el canto por dentro y la sombra por fuera. En
+       oscuro valen cero —alfa por `--zygma-tile-r`— y no se ven. El halo los
+       repite, porque escribir `box-shadow` borra lo que hubiera. */
+    --zygma-tile-canto:
+        inset calc(var(--zygma-tile-lx) * -1px) calc(var(--zygma-tile-ly) * -1px) 0 rgb(255 255 255 / calc(0.9 * var(--zygma-tile-r))),
+        calc(var(--zygma-tile-lx) * -1px) calc(var(--zygma-tile-ly) * -1px) 2px color-mix(in srgb, currentColor calc(22% * var(--zygma-tile-r)), transparent);
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    /* Los porcentajes están medidos sobre el panel claro, que es donde el
+       TINTE más se pierde: 28 % lo deja a 1.5:1 del panel y el borde a 2:1.
+
+       El contenido se lee contra su propio tinte, que bajo el glifo vale 17 %
+       —la luz nace en la esquina y el glifo está en el centro—. Con relieve,
+       en claro la luz se aleja más del centro y bajo el glifo vale menos: el
+       contraste sólo sube. Con un tono
+       semántico eso sale bien en los dos temas, y no por suerte: los cuatro
+       tokens SE INVIERTEN con el tema, así que el color nunca se queda en el
+       mismo tramo que el panel. Calculado, contenido contra su fondo:
+
+           tono       claro   oscuro
+           danger      4.69     5.04
+           warning     4.72     7.47
+           info        4.77     5.97
+           success     4.74     7.39
+
+       Donde se cae es con un color que NO sigue al tema, y el componente
+       invita a pasarlo —«text-(--ui-primary-500) en un azulejo de marca»—.
+       Un color de marca está elegido para el fondo de esa marca:
+
+           #003A70    7.76     1.52
+           #072146   10.50     1.12
+           #FFD100    1.27     8.26
+
+       No es cosa de marcas oscuras: el amarillo se cae en claro por el mismo
+       motivo. Sin resolver, y la salida no es quitarle `currentColor` al
+       contenido en todos los casos: con `tone` el componente controla el color
+       y puede garantizarlo, y lo que no puede garantizar es el que le pasan de
+       fuera. Ahí es donde el contenido no debería heredarlo. */
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    background: var(--zygma-tile-capa), var(--ui-panel, #fff);
+    /* El canto de arriba, el mismo que lleva el cristal del diálogo, y el del
+       relieve. */
+    box-shadow:
+        inset 0 1px 0 var(--ui-glint-edge, transparent),
+        var(--zygma-tile-canto);
+}
+
+/* El icono lo dimensiona la caja, no quien lo trae: el tamaño cambia con el de
+ * la caja y el consumidor no tiene por qué saberlo. Quien traiga el suyo con
+ * clase de tamaño o `width` gana, y esta regla no lo toca. */
+.zygma-tile > svg:not([class*="size-"]):not([width]) {
+    width: var(--zygma-tile-icon);
+    height: var(--zygma-tile-icon);
+}
+
+.zygma-tile-sm {
+    --zygma-tile-icon: 1rem;
+}
+
+.zygma-tile-md {
+    --zygma-tile-icon: 1.125rem;
+}
+
+.zygma-tile-lg {
+    --zygma-tile-icon: 1.5rem;
+}
+
+/* ── Halo ──
+   Una luz quieta alrededor. Con desplazamiento y desenfoque, para que sea luz
+   proyectada y no un aro pintado: lo que brilla ilumina hacia abajo lo que
+   tiene cerca. */
+.zygma-tile-halo {
+    box-shadow:
+        inset 0 1px 0 var(--ui-glint-edge, transparent),
+        var(--zygma-tile-canto),
+        0 0 0 3px color-mix(in srgb, currentColor 12%, transparent),
+        0 6px 18px -4px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+/* ── Latido ──
+   Un anillo que nace en el borde, se ensancha y se apaga, una vez cada dos
+   segundos. Cuándo usarlo lo dice la skill; aquí solo el mecanismo.
+
+   Va en un pseudo-elemento y no en la propia sombra: así el halo y el latido
+   se combinan sin que uno borre al otro. La curva arranca rápido y muere
+   despacio, como una onda en el agua. */
+.zygma-tile-pulse::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: zygma-tile-late 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+@keyframes zygma-tile-late {
+    0% {
+        box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 48%, transparent);
+    }
+
+    70%,
+    100% {
+        box-shadow: 0 0 0 11px transparent;
+    }
+}
+
+/* ── Haz ──
+   Una banda de luz que cruza la caja en diagonal y descansa. Va en el fondo y
+   no en un pseudo-elemento: así no hace falta `overflow: hidden`, que
+   recortaría el anillo del latido. La imagen mide el triple de la caja con la
+   banda en su centro, así que en los dos extremos del recorrido queda fuera.
+
+   En claro la banda es blanca —el tinte ya es casi blanco y sólo algo más
+   claro que él se lee como luz; del color del tono se leería como una sombra
+   que pasa—. En oscuro es del tono, porque el blanco sobre un tinte oscuro
+   parece un reflejo de cristal y no algo que brilla. */
+.zygma-tile-beam {
+    --zygma-tile-brillo: color-mix(
+        in srgb,
+        rgb(255 255 255 / 0.95) calc(var(--zygma-tile-r) * 100%),
+        color-mix(in srgb, currentColor 45%, transparent)
+    );
+    background:
+        linear-gradient(115deg, transparent 42%, var(--zygma-tile-brillo) 50%, transparent 58%) no-repeat,
+        var(--zygma-tile-capa),
+        var(--ui-panel, #fff);
+    background-size: 300% 100%, auto, auto;
+    animation: zygma-tile-haz 4.5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+@keyframes zygma-tile-haz {
+    0% {
+        background-position: 100% 0, 0 0, 0 0;
+    }
+
+    28%,
+    100% {
+        background-position: 0% 0, 0 0, 0 0;
+    }
+}
+
+/* ── Cometa ──
+   Un punto de luz que recorre el borde. El borde está entero, con el mismo
+   45 % de siempre, y encima sólo corre la cabeza con una cola corta: lo único
+   que destaca es el cometa. Es un cónico que gira bajo el tinte y el panel,
+   recortados a `padding-box`; el ángulo se registra con @property para que
+   se pueda animar. 2px y no 1.5: Chrome redondea el grosor hacia abajo y a
+   1px la cabeza casi no se ve. */
+@property --zygma-tile-giro {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.zygma-tile-comet {
+    border: 2px solid transparent;
+    background:
+        var(--zygma-tile-capa) padding-box,
+        linear-gradient(var(--ui-panel, #fff), var(--ui-panel, #fff)) padding-box,
+        conic-gradient(
+            from var(--zygma-tile-giro),
+            color-mix(in srgb, currentColor 45%, transparent) 0deg 260deg,
+            currentColor 350deg,
+            color-mix(in srgb, currentColor 45%, transparent) 360deg
+        ) border-box;
+    animation: zygma-tile-giro 3.2s linear infinite;
+}
+
+@keyframes zygma-tile-giro {
+    to {
+        --zygma-tile-giro: 360deg;
+    }
+}
+
+/* ── Lámpara de lava ──
+   Cera del tono que sube desde un charco en el fondo, se estira a medio
+   camino y vuelve a bajar. Los bordes van difuminados —del 30 al 78 %— para
+   que se lea como cera y no como círculos. Dos animaciones de 9 y 12 s: juntas
+   tardan un minuto en repetir el mismo dibujo.
+
+   La cera sube de 26 a 40 % en oscuro: mezclada con un panel oscuro, al 26 %
+   queda apagada y se lee como una mancha. El canto del relieve se queda, así
+   que en claro también sale hacia fuera. */
+@property --zygma-tile-g1 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 108%;
+}
+
+@property --zygma-tile-e1 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 24%;
+}
+
+@property --zygma-tile-g2 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 105%;
+}
+
+.zygma-tile-lava {
+    --zygma-tile-cera: color-mix(in srgb, currentColor calc(40% - 14% * var(--zygma-tile-r)), transparent);
+    background:
+        radial-gradient(38% var(--zygma-tile-e1) at 38% var(--zygma-tile-g1), var(--zygma-tile-cera) 30%, transparent 78%),
+        radial-gradient(30% 28% at 66% var(--zygma-tile-g2), var(--zygma-tile-cera) 30%, transparent 78%),
+        radial-gradient(80% 28% at 50% 104%, var(--zygma-tile-cera) 35%, transparent 80%),
+        color-mix(in srgb, currentColor 7%, var(--ui-panel, #fff));
+    animation:
+        zygma-tile-lava-1 9s ease-in-out infinite,
+        zygma-tile-lava-2 12s ease-in-out infinite;
+}
+
+/* Cada lámpara va por otro punto del ciclo: todas a la vez se leerían como
+ * una sola onda que recorre la fila. */
+.zygma-tile-lava:nth-child(3n + 2) {
+    animation-delay: -3s, -7s;
+}
+
+.zygma-tile-lava:nth-child(3n) {
+    animation-delay: -6s, -2s;
+}
+
+@keyframes zygma-tile-lava-1 {
+    0%,
+    100% {
+        --zygma-tile-g1: 108%;
+        --zygma-tile-e1: 24%;
+    }
+
+    30% {
+        --zygma-tile-e1: 38%;
+    }
+
+    55% {
+        --zygma-tile-g1: 14%;
+        --zygma-tile-e1: 28%;
+    }
+}
+
+@keyframes zygma-tile-lava-2 {
+    0%,
+    100% {
+        --zygma-tile-g2: 105%;
+    }
+
+    50% {
+        --zygma-tile-g2: 22%;
+    }
+}
+
+/* Quien pide menos movimiento se queda con la misma información: el latido
+ * pasa a ser un anillo quieto, que sigue diciendo «esto pide atención»; el
+ * haz se queda fuera de la caja, el cometa parado y la cera en el fondo. */
+@media (prefers-reduced-motion: reduce) {
+    .zygma-tile-pulse::after {
+        animation: none;
+        box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
+    }
+
+    .zygma-tile-beam,
+    .zygma-tile-comet,
+    .zygma-tile-lava {
+        animation: none;
+    }
+}

@@ -1,0 +1,77 @@
+/*
+ * La luz de cabecera de <x-zygma-panel>, con `glow`.
+ *
+ * Tres formas, las tres de un solo color —`tint`—, del que se deriva lo demás
+ * con la sintaxis de color relativo de oklch:
+ *
+ *   dawn    tres luces en el borde de arriba, el tinte y sus dos vecinos a
+ *           ±35° de tono. Para una cabecera centrada: el título al medio.
+ *   corner  una luz desde la esquina superior izquierda, la misma de la que
+ *           sale la del distintivo. Para una cabecera a la izquierda.
+ *   edge    un filo de luz en el borde de arriba y un resplandor corto. El
+ *           más discreto.
+ *
+ * Los radios van en `rem` y no en porcentaje, igual que el reflejo del
+ * diálogo: en porcentaje la luz crece con la caja y en un panel alto baja
+ * hasta la mitad. Con radios absolutos ocupa siempre el mismo trozo.
+ *
+ * En claro la luz es un pastel del tinte (L 0.9) y en oscuro el propio tinte
+ * con alfa: un pastel opaco sobre un panel oscuro se lee como una mancha. Qué
+ * tema es lo dice `--ui-relief`, como en el distintivo, y las dos versiones se
+ * mezclan con él. El croma se limita con `min(c, …)` y no se fija: fijo, un
+ * gris —croma casi cero— sale con pasteles cálidos, porque un gris no tiene
+ * tono y cualquier croma le inventa uno.
+ *
+ * Va sin capa, como el resto de hojas del paquete: así gana al `bg-panel` que
+ * el panel trae como utilidad.
+ *
+ * Contrato: --ui-panel, --ui-primary-500, --ui-relief.
+ */
+
+.zygma-panel-glow {
+    --zygma-panel-r: var(--ui-relief, 0);
+    --zygma-panel-tinta: var(--ui-primary-500, #6b7280);
+
+    --zygma-panel-m1: color-mix(
+        in oklab,
+        oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.07) h) calc(var(--zygma-panel-r) * 100%),
+        oklch(from var(--zygma-panel-tinta) l c h / 0.3)
+    );
+    --zygma-panel-m2: color-mix(
+        in oklab,
+        oklch(from var(--zygma-panel-tinta) 0.93 min(c, 0.06) calc(h + 35)) calc(var(--zygma-panel-r) * 100%),
+        oklch(from var(--zygma-panel-tinta) l c calc(h + 35) / 0.2)
+    );
+    --zygma-panel-m3: color-mix(
+        in oklab,
+        oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.06) calc(h - 35)) calc(var(--zygma-panel-r) * 100%),
+        oklch(from var(--zygma-panel-tinta) l c calc(h - 35) / 0.22)
+    );
+    --zygma-panel-filo: oklch(from var(--zygma-panel-tinta) 0.8 min(c, 0.12) calc(h + 20));
+}
+
+/* Cada luz muere dentro de su propia elipse, con los topes del reflejo del
+ * diálogo: entera hasta un cuarto, y fuera antes de dos tercios. */
+.zygma-panel-dawn {
+    background:
+        radial-gradient(18rem 10rem at 0% 0%, var(--zygma-panel-m1) 0%, transparent 62%),
+        radial-gradient(14rem 8rem at 50% 0%, var(--zygma-panel-m2) 0%, transparent 62%),
+        radial-gradient(18rem 10rem at 100% 0%, var(--zygma-panel-m3) 0%, transparent 62%),
+        var(--ui-panel, #fff);
+}
+
+.zygma-panel-corner {
+    background:
+        radial-gradient(22rem 13rem at 0% 0%, var(--zygma-panel-m1) 0%, transparent 62%),
+        var(--ui-panel, #fff);
+}
+
+/* El filo va como una capa de fondo de 2px arriba y no como pseudo-elemento:
+ * un pseudo pediría `overflow: hidden` en el panel, y eso recortaría un
+ * desplegable que se abra dentro. */
+.zygma-panel-edge {
+    background:
+        linear-gradient(90deg, transparent, var(--zygma-panel-tinta) 30%, var(--zygma-panel-filo) 70%, transparent) top / 100% 2px no-repeat,
+        linear-gradient(to bottom, var(--zygma-panel-m1), transparent 4.5rem),
+        var(--ui-panel, #fff);
+}

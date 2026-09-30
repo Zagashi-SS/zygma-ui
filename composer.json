@@ -1,0 +1,41 @@
+{
+    "name": "zygma/ui",
+    "description": "Native Blade UI components for the TALL stack, by Zygma. They replace TallStackUI.",
+    "type": "library",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5",
+        "illuminate/support": "^13.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^11.0",
+        "laravel/pint": "^1.0",
+        "phpunit/phpunit": "^12.0",
+        "bacon/bacon-qr-code": "^3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Zygma\\Ui\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Zygma\\Ui\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Zygma\\Ui\\UiServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "suggest": {
+        "bacon/bacon-qr-code": "Para que <x-zygma-card qr=\"...\"> pinte el código QR (^3.0)."
+    }
+}

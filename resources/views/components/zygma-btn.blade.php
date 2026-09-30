@@ -1,0 +1,81 @@
+@props([
+    'variant' => 'primary',
+    'target' => null,
+    'href' => null,
+    'type' => 'submit',
+    'size' => 'sm',
+])
+
+@php
+    $tag = $href ? 'a' : 'button';
+
+    $alto = $size === 'md' ? 'h-[38px] rounded-lg px-4' : 'h-8 rounded-md px-3';
+
+    // Con `wire:target` el botón está ocupado y vuelve solo; sin él, cerrado
+    // por una condición hasta que el usuario haga otra cosa. No llevan el
+    // mismo cursor: un reloj de arena sobre una puerta cerrada promete una
+    // espera que no acaba.
+    $cursorApagado = $target ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed';
+
+    // `zygma-btn` es el gancho de la hoja, no un estilo: desde ahí se le da
+    // tamaño a un icono de slot que venga sin él. El fantasma no tiene clase de
+    // variante, así que sin una base común se quedaría fuera.
+    $base = 'zygma-btn group relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm '
+        .'transition-[transform,box-shadow,background-color] duration-150 ease-out '
+        .'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 '
+        .$cursorApagado.' disabled:opacity-70';
+
+    // El relleno con relieve y el gesto de subir un píxel al pasar viven en la
+    // hoja del paquete; aquí sólo se elige cuál. El destructivo no sale de
+    // `--ui-danger`: ese token está calibrado para TEXTO y como relleno con
+    // blanco encima da 2.7:1 en oscuro.
+    $variants = [
+        'primary' => 'zygma-btn-primary font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
+        'danger' => 'zygma-btn-danger font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
+        'ghost' => 'font-medium text-content-muted hover:bg-panel-alt hover:text-content',
+    ];
+
+    $girando = 'width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
+        .'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+@endphp
+
+{{-- La hoja de este componente NO se inyecta aquí, al revés que la del
+     diálogo: se importa desde el CSS de la aplicación.
+
+     El diálogo se monta al final de una vista y dentro del elemento raíz, así
+     que su `<style>` cae dentro. El botón puede ser el primer nodo de un
+     componente Livewire, y entonces el `<style>` queda como SEGUNDO elemento
+     raíz: «Livewire only supports one HTML element per component». --}}
+<{{ $tag }}
+    {{-- Ni `wire:navigate` ni ningún otro gancho de Livewire por defecto: en
+         este paquete Livewire sólo aparece si alguien lo pide. Quien quiera
+         navegación de Livewire lo escribe al usar el componente, igual que lo
+         escribiría en un `<a>`, y la bolsa de atributos lo lleva. --}}
+    @if ($href) href="{{ $href }}" @else type="{{ $type }}" @endif
+    @if ($target) wire:loading.attr="disabled" wire:target="{{ $target }}" @endif
+    {{ $attributes->class([$base, $alto, $variants[$variant] ?? $variants['ghost']]) }}
+>
+    {{-- El icono va por SLOT y no por prop: dice qué hace este botón, y eso
+         sólo lo sabe quien lo monta. El del giro es lo contrario —lo decide
+         `target`, que es del componente— así que va escrito aquí y el paquete
+         no depende de ningún set de iconos.
+
+         Suelto, sin caja propia: encerrarlo engordaba el botón y metía una
+         tercera superficie dentro de una pieza de 32 píxeles. --}}
+    @isset($icon)
+        @if ($target)
+            <span wire:loading.remove wire:target="{{ $target }}" class="contents">{{ $icon }}</span>
+            <span wire:loading wire:target="{{ $target }}" class="contents">
+                <svg {!! $girando !!} class="shrink-0 animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+            </span>
+        @else
+            {{ $icon }}
+        @endif
+    @elseif ($target)
+        <span wire:loading wire:target="{{ $target }}" class="contents">
+            <svg {!! $girando !!} class="shrink-0 animate-spin"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
+        </span>
+    @endisset
+
+    {{ $slot }}
+</{{ $tag }}>

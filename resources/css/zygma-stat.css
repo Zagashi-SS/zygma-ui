@@ -1,0 +1,48 @@
+/*
+ * Un dato con su nombre: <x-zygma-stat>.
+ *
+ * El rótulo pequeño en versalitas es el trozo de marcado más repetido de
+ * la app de origen —122 veces en 20 vistas— y nunca viaja solo: es la cabeza de un
+ * par rótulo/valor. «Corte / 15 / Septiembre», «Saldo / $12,480.00».
+ *
+ * El tamaño y el tono van como utilidades escritas enteras desde el
+ * componente, no aquí: son lo que cambia de un uso a otro.
+ *
+ * Por eso las tres clases viven en `@layer components`. Sin la capa, esta hoja
+ * y una utilidad de Tailwind empatan en especificidad (0-1-0) y gana la que
+ * quede más abajo en el documento — que es esta, porque se inyecta en el
+ * cuerpo mientras el bundle está en el `head`. El resultado era un `tone` que
+ * llegaba al marcado y no se veía: los cinco valores del mismo color. Con la
+ * capa, cualquier `text-*` de Tailwind gana, que es lo que se quería.
+ *
+ * Contrato: --ui-content, --ui-content-subtle.
+ */
+
+@layer components {
+    /* El rótulo. Versalitas pequeñas y espaciadas: a este tamaño el espaciado es
+       lo que las hace legibles, no el peso. */
+    .zygma-stat-rotulo {
+        font-size: 0.625rem;
+        font-weight: 600;
+        line-height: 1.2;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    /* El valor. El color sale de aquí y lo pisa el tono cuando lo hay, porque una
+       utilidad de Tailwind gana a esta hoja. */
+    .zygma-stat-valor {
+        font-weight: 700;
+        line-height: 1.25;
+        color: var(--ui-content, #1c1b1a);
+    }
+
+    /* La nota: lo que matiza al valor sin competir con él. Un mes, una unidad, de
+       dónde sale la cifra. */
+    .zygma-stat-nota {
+        font-size: 0.625rem;
+        line-height: 1.3;
+        color: var(--ui-content-subtle, #666462);
+    }
+}

@@ -1,0 +1,97 @@
+/*
+ * La cara: <x-zygma-avatar>.
+ *
+ * Sale de `zygma/avatar.blade.php` de la app de origen, 13 usos en 7 vistas, y de que
+ * `<x-zygma-roster>` la estaba dibujando por su cuenta. Dos sitios pintando la
+ * misma cara se separan a la primera vez que alguien calibre una.
+ *
+ * Los 13 usos se reparten en dos papeles y el componente los respeta:
+ *
+ *   - Personas, redondas. Sin color propio, así que la inicial va sobre el
+ *     degradado de marca. 9 de los 13.
+ *   - Instituciones, cuadradas. Traen su `color` de marca y su logotipo; un
+ *     logotipo dentro de un círculo sale recortado por las esquinas. Los otros 4.
+ *
+ * Una cuadrada SIN color no cae al degradado: se queda en un hueco neutro. El
+ * naranja de marca detrás de la inicial de un banco dice «esto es nuestro», y
+ * no lo es.
+ *
+ * Contrato: --ui-panel-alt, --ui-line, --ui-content-subtle, --ui-primary-500.
+ */
+
+@layer components {
+    .zygma-avatar {
+        display: inline-flex;
+        flex-shrink: 0;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+        width: var(--zygma-avatar-tam);
+        height: var(--zygma-avatar-tam);
+        border-radius: 9999px;
+        font-size: var(--zygma-avatar-letra);
+        font-weight: 700;
+        line-height: 1;
+        /* La letra no se selecciona: es un relleno, no un dato que copiar. */
+        user-select: none;
+    }
+
+    /* La escala sale de medir, no de inventar: son los cuatro tamaños que
+       la app de origen usa hoy —20, 28, 36 y 48px— y ninguno más. */
+    .zygma-avatar-xs {
+        --zygma-avatar-tam: 1.25rem;
+        --zygma-avatar-letra: 0.5rem;
+    }
+
+    .zygma-avatar-sm {
+        --zygma-avatar-tam: 1.75rem;
+        --zygma-avatar-letra: 0.625rem;
+    }
+
+    .zygma-avatar-md {
+        --zygma-avatar-tam: 2.25rem;
+        --zygma-avatar-letra: 0.875rem;
+    }
+
+    .zygma-avatar-lg {
+        --zygma-avatar-tam: 3rem;
+        --zygma-avatar-letra: 1.125rem;
+    }
+
+    .zygma-avatar-cuadrada {
+        border-radius: 0.375rem;
+    }
+
+    /* La de una persona sin retrato: la inicial sobre el degradado de marca.
+       El segundo tramo sale del primero y no de un `--ui-primary-700`, que
+       casi ningún tema define: caería siempre a su valor de reserva y
+       pintaría el naranja de la app de origen sobre cualquier otra marca. */
+    .zygma-avatar-marca {
+        background-image: linear-gradient(
+            135deg,
+            var(--ui-primary-500, #e85002),
+            color-mix(in oklch, var(--ui-primary-500, #e85002) 78%, #000)
+        );
+        color: #fff;
+    }
+
+    /* El hueco de lo que no es una persona y no trae color. */
+    .zygma-avatar-hueco {
+        background-color: var(--ui-panel-alt, #f5f4f2);
+        box-shadow: inset 0 0 0 1px var(--ui-line, #d4d2cf);
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    .zygma-avatar img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    /* Un icono no llena la caja como lo hace un retrato: se encoge y se queda
+       sobre el fondo, que es lo que lo separa de la foto. */
+    .zygma-avatar svg {
+        width: 50%;
+        height: 50%;
+    }
+}

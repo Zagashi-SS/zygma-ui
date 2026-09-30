@@ -1,0 +1,22 @@
+/*
+ * <x-zygma-scene>: una tarjeta como objeto, a la manera de la tarjeta de
+ * Cloudflare Wallet. Tres capas: el escenario con perspectiva, una que flota
+ * (sube y baja con un balanceo mínimo) y una que orbita (una vuelta sobre el
+ * eje vertical con un cabeceo leve). El grosor son anillos: rectángulos
+ * redondeados solo con borde, repartidos en Z entre las dos caras, así el
+ * canto sigue las esquinas y va del color de la tarjeta. Las caras son los
+ * propios componentes, shaders incluidos: un canvas en 3D es una capa más.
+ */
+.zygma-scene{perspective:1400px;perspective-origin:50% 45%;width:100%}
+.zygma-scene-float,.zygma-scene-stage{width:100%;transform-style:preserve-3d}
+.zygma-scene-stage{position:relative;transform:rotateX(var(--zygma-scene-tilt,3deg)) rotateY(var(--zygma-scene-angle,-8deg))}
+.zygma-scene-spin .zygma-scene-stage{animation:zygma-scene-orbit var(--zygma-scene-duration,22s) linear infinite}
+.zygma-scene-hover .zygma-scene-float{animation:zygma-scene-float 4.2s ease-in-out infinite}
+.zygma-scene:hover .zygma-scene-stage,.zygma-scene:hover .zygma-scene-float{animation-play-state:paused}
+.zygma-scene-face{backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:var(--zygma-scene-radius,3.72cqw);box-shadow:0 8cqw 16cqw -7cqw rgb(0 0 0/.45)}
+.zygma-scene-front{position:relative;transform:translateZ(calc(var(--zygma-scene-thickness,.9cqw) / 2))}
+.zygma-scene-back{position:absolute;inset:0;transform:rotateY(180deg) translateZ(calc(var(--zygma-scene-thickness,.9cqw) / 2))}
+.zygma-scene-depth{position:absolute;inset:0;border-radius:var(--zygma-scene-radius,3.72cqw);border:.3cqw solid var(--zygma-scene-edge);box-shadow:inset 0 0 0 .1cqw rgb(255 255 255/.22);pointer-events:none;transform:translateZ(calc(var(--zygma-scene-thickness,.9cqw) * var(--z)))}
+@keyframes zygma-scene-orbit{0%{transform:rotateX(3deg) rotateY(-8deg)}25%{transform:rotateX(-2deg) rotateY(82deg)}50%{transform:rotateX(3deg) rotateY(172deg)}75%{transform:rotateX(-3deg) rotateY(262deg)}100%{transform:rotateX(3deg) rotateY(352deg)}}
+@keyframes zygma-scene-float{0%,100%{transform:translateY(0) rotate(-.25deg)}50%{transform:translateY(-3.5cqw) rotate(.25deg)}}
+@media (prefers-reduced-motion:reduce){.zygma-scene-stage,.zygma-scene-float{animation:none!important}}

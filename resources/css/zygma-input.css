@@ -1,0 +1,115 @@
+/*
+ * El campo de texto: <x-zygma-input>.
+ *
+ * Lo que no se puede decir con utilidades: el brillo de esquina, el aviso de
+ * campo inválido y la caja que le pega un prefijo o un sufijo.
+ *
+ * El brillo y el aviso son la misma receta que `.zygma-select-field` y
+ * `.zygma-select-invalid`: los dos son campos del mismo sistema y tienen que
+ * verse iguales. Viven por separado porque cada componente trae su hoja; el
+ * día que se toque el select, fundirlas en una sola hoja de campo es la
+ * limpieza que toca.
+ *
+ * Contrato: --ui-panel-grad-amber, --ui-content-subtle, --ui-danger.
+ */
+
+/* El brillo de esquina del campo. `background-image` y no `background` para
+   dejar intacto el color de fondo que ponga quien lo use. */
+.zygma-campo {
+    background-image: linear-gradient(
+        160deg,
+        var(--ui-panel-grad-amber, transparent) 0%,
+        transparent 55%
+    );
+}
+
+/* ── El prefijo y el sufijo ──
+   La caja lleva el marco y el campo lo pierde, que es la misma mecánica de
+   <x-zygma-group>. No se reusa aquel: el marco de un campo es más fuerte que
+   el de un grupo —`--ui-content-subtle` contra `--ui-line`— y forzarlo desde
+   fuera sería pelearse con la especificidad de su hoja en cada uso.
+
+   `overflow: hidden` en vez de redondear los extremos uno a uno: aquí dentro
+   no hay nada que pueda desbordar a propósito, así que el recorte basta. */
+.zygma-campo-caja {
+    display: flex;
+    align-items: stretch;
+    overflow: hidden;
+    border: 1px solid var(--ui-content-subtle, #666462);
+    border-radius: 0.375rem;
+    transition: border-color 0.15s ease;
+}
+
+.zygma-campo-caja:hover {
+    border-color: var(--ui-content-muted, #4b4a48);
+}
+
+/* El campo dentro de la caja pierde su marco y su brillo: los pone ella. */
+.zygma-campo-caja > .zygma-campo {
+    border: 0;
+    background-image: none;
+}
+
+.zygma-campo-caja > .zygma-campo:focus-visible {
+    outline: none;
+    box-shadow: none;
+}
+
+/* Un campo con afijos se ilumina entero. El anillo va en la caja porque el
+   marco es suyo; dentro de la celda del campo se vería un anillo flotando en
+   medio de la pieza. */
+.zygma-campo-caja:has(> .zygma-campo:focus-visible) {
+    outline: 2px solid var(--ui-primary-500, #c44000);
+    outline-offset: 0;
+    border-color: transparent;
+}
+
+.zygma-campo-afijo {
+    display: grid;
+    place-items: center;
+    padding-inline: 0.75rem;
+    background-color: var(--ui-panel-alt, #e6e4e1);
+    font-size: 0.875rem;
+    color: var(--ui-content-muted, #4b4a48);
+    user-select: none;
+}
+
+/* ── El aviso de campo inválido ──
+   Un `circle-alert` de Lucide enmascarado, para que tome el color de
+   `--ui-danger` y siga al tema; incrustar el SVG con su color lo dejaría
+   fijo. `pointer-events: none` porque un aviso no se pulsa.
+
+   La clase va en la caja que envuelve AL CAMPO y no en el bloque entero: con
+   el rótulo y el error dentro, el «50 %» caería entre los dos y el icono
+   quedaría flotando fuera del campo. */
+.zygma-campo-invalid {
+    position: relative;
+}
+
+.zygma-campo-invalid::after {
+    content: "";
+    position: absolute;
+    right: 0.625rem;
+    top: 50%;
+    translate: 0 -50%;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+    background-color: var(--ui-danger, #b41b1b);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E");
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}
+
+/* En un área de texto el centro está muy abajo: el aviso se ancla arriba, a
+   la altura de la primera línea. */
+.zygma-campo-invalid-area::after {
+    top: 1.125rem;
+    translate: 0 0;
+}
+
+/* El sufijo ocupa la esquina donde iría el aviso, así que este se corre a su
+   izquierda en vez de encimársele. */
+.zygma-campo-invalid-sufijo::after {
+    right: 3rem;
+}

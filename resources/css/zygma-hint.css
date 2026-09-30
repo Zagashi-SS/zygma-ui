@@ -1,0 +1,60 @@
+/*
+ * Una pista de una línea: <x-zygma-hint>.
+ *
+ * Una franja y no una tarjeta: el relleno justo para que el borde no toque
+ * la letra, y del ancho de su texto. Centrada por `margin-inline: auto`; una
+ * utilidad del consumidor (`mx-0`) la devuelve a la izquierda, porque todo
+ * vive en `@layer components` y cualquier utilidad de Tailwind gana.
+ *
+ * El borde y el fondo son la marca mezclada con la línea y el panel del tema,
+ * al 30 % y al 4 %: lo bastante para separarla del texto que la rodea, poco
+ * para que compita con él.
+ *
+ * Contrato: --ui-primary-500, --ui-line, --ui-panel, --ui-content,
+ * --ui-content-muted.
+ */
+
+@layer components {
+    .zygma-hint {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.5rem;
+        width: fit-content;
+        max-width: 100%;
+        margin-inline: auto;
+        border: 1px solid color-mix(in oklab, var(--ui-primary-500, #e85002) 30%, var(--ui-line, #e7e3df));
+        border-radius: 0.625rem;
+        background: color-mix(in oklab, var(--ui-primary-500, #e85002) 4%, var(--ui-panel, #ffffff));
+        padding: 0.5rem 0.875rem;
+        font-size: 0.875rem;
+        line-height: 1.45;
+        letter-spacing: -0.01em;
+        color: var(--ui-content-muted, #666462);
+    }
+
+    /* A la altura de la primera línea y no del bloque: si el texto se parte,
+       el icono sigue señalando dónde empieza. */
+    .zygma-hint-icono {
+        display: flex;
+        flex: none;
+        margin-top: 0.125rem;
+        color: var(--ui-primary-500, #e85002);
+    }
+
+    .zygma-hint-icono svg {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    /* `balance` reparte el corte en dos líneas parejas en vez de dejar una
+       palabra sola debajo. */
+    .zygma-hint-texto {
+        min-width: 0;
+        text-wrap: balance;
+    }
+
+    .zygma-hint-texto strong {
+        font-weight: 600;
+        color: var(--ui-content, #1c1b1a);
+    }
+}

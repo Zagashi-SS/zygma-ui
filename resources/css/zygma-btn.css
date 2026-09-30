@@ -1,0 +1,127 @@
+/* El relleno con relieve de `<x-zygma-btn>`.
+ *
+ * Sale de la aplicación y no del paquete: los dieciséis tokens de botón son el
+ * contrato, y quien instala decide de qué color es su primario. Si falta
+ * alguno, el valor de respaldo mantiene el botón usable pero deja de seguir al
+ * tema.
+ *
+ * Aquí no se menciona ningún tema. Los tokens cambian debajo y el botón no se
+ * entera, que es la propiedad que hace que el paquete no tenga que saber en
+ * qué aplicación está.
+ *
+ * Contrato: --ui-btn-sheen, --ui-btn-sheen-hover, y por cada variante
+ * -from, -to, -hover-from, -hover-to, -press-from, -press-to, -shade y -glow.
+ */
+
+/* Dónde va el alfa lo decide dónde se pinta, y está medido contra el
+ * compilador de la aplicación:
+ *
+ *   - La rampa vive en `linear-gradient`, donde un `color-mix` se aplana. Sus
+ *     topes son sólidos y el token trae el color entero.
+ *   - La sombra y el halo viven en `box-shadow`, donde `color-mix` sobrevive.
+ *     El token es sólido y la intensidad la pone esta hoja: es forma del
+ *     botón, no tema.
+ *
+ * El relieve superior es la excepción de la excepción: su token SÍ trae el
+ * alfa, porque es blanco y el blanco no tiene escalón más claro al que subir
+ * para compensar. */
+.zygma-btn-primary {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-primary-from, #c44000) 0%,
+    var(--ui-btn-primary-to, #9c3300) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen, rgba(255, 255, 255, 0.14)),
+    0 1px 1px 0
+      color-mix(in srgb, var(--ui-btn-primary-shade, #581e00) 30%, transparent),
+    0 2px 6px -2px
+      color-mix(in srgb, var(--ui-btn-primary-glow, #c44000) 35%, transparent);
+}
+.zygma-btn-primary:hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-primary-hover-from, #b83c00) 0%,
+    var(--ui-btn-primary-hover-to, #8e2f00) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen-hover, rgba(255, 255, 255, 0.2)),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-primary-shade, #581e00) 32%, transparent),
+    0 5px 12px -3px
+      color-mix(in srgb, var(--ui-btn-primary-glow, #c44000) 45%, transparent);
+}
+.zygma-btn-primary:active {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-primary-press-from, #a03400) 0%,
+    var(--ui-btn-primary-press-to, #8a2d00) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-primary-shade, #581e00) 45%, transparent),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-primary-shade, #581e00) 30%, transparent);
+}
+
+.zygma-btn-danger {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-danger-from, #c62828) 0%,
+    var(--ui-btn-danger-to, #9b1c1c) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen, rgba(255, 255, 255, 0.14)),
+    0 1px 1px 0
+      color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 30%, transparent),
+    0 2px 6px -2px
+      color-mix(in srgb, var(--ui-btn-danger-glow, #9b1c1c) 35%, transparent);
+}
+.zygma-btn-danger:hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-danger-hover-from, #b82424) 0%,
+    var(--ui-btn-danger-hover-to, #8c1919) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen-hover, rgba(255, 255, 255, 0.2)),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 32%, transparent),
+    0 5px 12px -3px
+      color-mix(in srgb, var(--ui-btn-danger-glow, #9b1c1c) 45%, transparent);
+}
+.zygma-btn-danger:active {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-danger-press-from, #a01f1f) 0%,
+    var(--ui-btn-danger-press-to, #871818) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 45%, transparent),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 30%, transparent);
+}
+
+/* El gesto de subir un píxel es un acuse de recibo, no una celebración, y para
+ * quien pide no ver movimiento no es ninguna de las dos cosas. */
+@media (prefers-reduced-motion: reduce) {
+  .zygma-btn-primary:hover,
+  .zygma-btn-danger:hover {
+    transform: none;
+  }
+}
+
+
+/* El icono de un slot llega como lo escriba quien usa el botón, y `@svg(...)`
+   sin clase renderiza un SVG sin tamaño: sale de 0×0 y no se ve.
+ *
+ * Darle una medida por defecto evita que el patrón documentado produzca un
+ * icono invisible. Se respeta la que traiga: la condición mira si ya lleva una
+ * clase de tamaño, así que quien quiera otro tamaño lo pone y gana.
+ */
+.zygma-btn svg:not([class*="size-"]):not([width]) {
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
+}

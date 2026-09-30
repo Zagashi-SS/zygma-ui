@@ -1,0 +1,75 @@
+/*
+ * El cromo de <x-zygma-dialog>: la superficie del cristal y el reflejo de
+ * esquina, en una sola clase.
+ *
+ * Van juntas y no en dos clases a propósito. Las dos pintan `background-image`
+ * y, con la misma especificidad, la segunda borra a la primera: aplicadas
+ * como `class="zygma-chrome zygma-chrome-glint"` el reflejo gana y en claro
+ * —donde sus topes son transparentes— se lleva por delante el brillo blanco
+ * de la superficie. Apiladas en una sola declaración, el reflejo va encima y
+ * el brillo debajo, que es lo que se quería.
+ *
+ * Contrato: --ui-chrome, --ui-chrome-sheen y los cuatro --ui-glint-*. Centrado,
+ * además, el del panel: --ui-relief y el tono (--ui-danger, --ui-warning…).
+ */
+
+.zygma-dialog-chrome {
+    background-color: var(--ui-chrome, #fff);
+
+    /* El reflejo primero: en CSS la primera capa es la de arriba.
+     *
+     * Radial anclado en la esquina con radios en `rem` y no en porcentaje. Un
+     * degradado lineal calibrado sobre un carril estrecho, en una caja
+     * apaisada cruza el ancho entero antes de agotar sus topes y el reflejo
+     * de esquina se convierte en una franja horizontal con un corte a media
+     * caja. Con radios absolutos la luz ocupa siempre el mismo trozo de
+     * pantalla y deja de depender de la proporción de quien la lleve. */
+    background-image:
+        radial-gradient(
+            22rem 13rem at 0% 0%,
+            var(--ui-glint-core, transparent) 0%,
+            var(--ui-glint-body, transparent) 24%,
+            var(--ui-glint-fade, transparent) 40%,
+            transparent 62%
+        ),
+        linear-gradient(
+            142deg,
+            var(--ui-chrome-sheen, transparent) 0%,
+            transparent 30%
+        );
+
+    /* Un cristal tiene canto, y sin él la banda se queda flotando sobre nada.
+     * `inset 0 1px 0` dibuja esa arista sin ocupar layout ni pedir un
+     * pseudoelemento. */
+    box-shadow: inset 0 1px 0 var(--ui-glint-edge, transparent);
+}
+
+/* Centrado, el reflejo de esquina cede al amanecer: tres luces en el borde de
+ * arriba, teñidas del tono, sobre el título que ahora va al medio. Un reflejo
+ * de esquina en una caja simétrica la inclina hacia un lado. Los colores
+ * —m1, m2, m3— los deriva la hoja del panel de `--zygma-panel-tinta`; aquí sólo
+ * se colocan, con los radios del reflejo. El brillo del cristal se queda
+ * debajo. */
+.zygma-dialog-chrome.zygma-dialog-dawn {
+    background-image:
+        radial-gradient(18rem 10rem at 0% 0%, var(--zygma-panel-m1) 0%, transparent 62%),
+        radial-gradient(14rem 8rem at 50% 0%, var(--zygma-panel-m2) 0%, transparent 62%),
+        radial-gradient(18rem 10rem at 100% 0%, var(--zygma-panel-m3) 0%, transparent 62%),
+        linear-gradient(
+            142deg,
+            var(--ui-chrome-sheen, transparent) 0%,
+            transparent 30%
+        );
+}
+
+/* El telón. Va aquí y no en utilidades para que el componente no dependa de
+ * que el consumidor tenga el desenfoque de fondo en su Tailwind.
+ *
+ * Sobre un lienzo oscuro el telón necesita más cuerpo, y eso es una propiedad
+ * del tema: sale de un token como todo lo demás, sin que el paquete tenga que
+ * saber en qué tema está. */
+.zygma-dialog-backdrop {
+    background-color: var(--ui-dialog-backdrop, rgb(0 0 0 / 0.45));
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}

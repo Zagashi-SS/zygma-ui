@@ -1,0 +1,85 @@
+/*
+ * Lo que <x-zygma-select> no puede decir con utilidades de Tailwind: un
+ * degradado, un icono enmascarado y un realce de fila.
+ *
+ * Las tres clases se apoyan en los tokens `--ui-*` de la aplicación y no
+ * traen paleta propia. Un paquete que trae su color pelea con el tema de
+ * quien lo instala; este toma el suyo prestado, y si el token falta, el
+ * `color-mix` cae al valor de respaldo que lleva al lado.
+ *
+ * Contrato: --ui-panel, --ui-panel-grad-amber, --ui-option-active,
+ * --ui-primary-500 y --ui-danger.
+ */
+
+/* El brillo de esquina del campo cerrado, el mismo que llevan los demás
+   campos del sistema. Es `background-image` y no `background` para dejar
+   intacto el color de fondo que ponga quien lo use. */
+.zygma-select-field {
+    background-image: linear-gradient(
+        160deg,
+        var(--ui-panel-grad-amber, transparent) 0%,
+        transparent 55%
+    );
+}
+
+/* El panel desplegado: el mismo tinte que un menú de secciones, sobre el
+   color de panel del tema. */
+.zygma-select-panel {
+    background:
+        linear-gradient(
+            160deg,
+            var(--ui-panel-grad-amber, transparent) 0%,
+            transparent 45%
+        ),
+        var(--ui-panel, #fff);
+}
+
+/* La fila bajo el puntero o bajo el teclado. */
+.zygma-select-option-hover {
+    background-color: var(--ui-option-active, rgba(0, 0, 0, 0.06));
+}
+
+/* La opción elegida. Degradado y no color plano: marca la fila entera sin
+   encerrarla en una caja, que es como se señala «estás aquí» en el resto del
+   sistema. El tono sale de --ui-primary-500, así que sigue al tema en vez de
+   traer un naranja escrito a mano. */
+.zygma-select-option-chosen {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ui-primary-500, #e85002) 18%, transparent) 0%,
+        color-mix(in srgb, var(--ui-primary-500, #e85002) 6%, transparent) 100%
+    );
+}
+
+.zygma-select-option-chosen:hover {
+    background: linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--ui-primary-500, #e85002) 24%, transparent) 0%,
+        color-mix(in srgb, var(--ui-primary-500, #e85002) 10%, transparent) 100%
+    );
+}
+
+/* El aviso de campo inválido: un `circle-alert` de Lucide enmascarado, para
+   que tome el color de --ui-danger y siga al tema. Incrustar el SVG con su
+   color lo dejaría fijo.
+
+   Se corre a la izquierda del chevron en vez de encimarse con él, y lleva
+   `pointer-events: none` porque un aviso no se pulsa. */
+.zygma-select-invalid {
+    position: relative;
+}
+
+.zygma-select-invalid::after {
+    content: "";
+    position: absolute;
+    right: 2rem;
+    top: 1.125rem;
+    translate: 0 -50%;
+    width: 1rem;
+    height: 1rem;
+    pointer-events: none;
+    background-color: var(--ui-danger, #dc2626);
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E");
+    mask-repeat: no-repeat;
+    mask-size: contain;
+}

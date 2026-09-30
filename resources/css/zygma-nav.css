@@ -1,0 +1,106 @@
+/*
+ * Lo que <x-zygma-nav> no puede decir con utilidades: la píldora, la caja que
+ * cambia de tamaño y el deslizamiento direccional de los paneles.
+ *
+ * Contrato: --ui-option-active, --ui-panel, --ui-line y --ui-primary-500.
+ */
+
+/* La curva. Sale rápido y frena largo, que es lo que separa un movimiento
+   caro de uno que parece un salto con retardo. La misma para los tres
+   movimientos, a propósito: si la píldora y la caja frenan distinto, se ven
+   como dos animaciones sueltas en vez de una sola cosa moviéndose. */
+.zygma-nav {
+    --zygma-nav-curva: cubic-bezier(0.32, 0.72, 0, 1);
+    --zygma-nav-tiempo: 220ms;
+    position: relative;
+}
+
+/* ── El disparador ───────────────────────────────────────────────────────── */
+/* Un fondo tintado al señalarlo y mientras su panel está abierto. No es una
+   píldora que se desliza: a este tamaño el desplazamiento apenas se lee, y
+   costaba medir cajas y compensar el primer reflow para conseguirlo. */
+.zygma-nav-trigger {
+    transition: background-color 150ms var(--zygma-nav-curva);
+}
+
+.zygma-nav-trigger:hover,
+.zygma-nav-trigger[data-abierto] {
+    background-color: var(--ui-option-active, rgba(0, 0, 0, 0.06));
+}
+
+/* ── La caja ─────────────────────────────────────────────────────────────── */
+.zygma-nav-box {
+    position: absolute;
+    top: calc(100% + 0.5rem);
+    overflow: hidden;
+    border-radius: 0.75rem;
+    border: 1px solid var(--ui-line, rgba(0, 0, 0, 0.1));
+    background-color: var(--ui-panel, #fff);
+    box-shadow:
+        0 12px 32px -12px rgb(0 0 0 / 0.28),
+        0 2px 8px -4px rgb(0 0 0 / 0.16);
+    transition:
+        width var(--zygma-nav-tiempo) var(--zygma-nav-curva),
+        height var(--zygma-nav-tiempo) var(--zygma-nav-curva),
+        opacity 160ms linear;
+}
+
+/* La primera apertura no transiciona el tamaño: no hay medida de la que salir
+   y se vería crecer desde cero. */
+.zygma-nav-box[data-sin-medir] {
+    transition: opacity 160ms linear;
+}
+
+.zygma-nav-box[data-cerrada] {
+    pointer-events: none;
+}
+
+/* ── Los paneles ─────────────────────────────────────────────────────────── */
+/* Absolutos para que medir uno no mueva lo que ya está pintado: no ocupan
+   sitio, así que leer su alto es gratis aunque estén ocultos. */
+.zygma-nav-panel {
+    position: absolute;
+    top: 0;
+    left: 0;
+    transition:
+        transform var(--zygma-nav-tiempo) var(--zygma-nav-curva),
+        opacity 160ms linear;
+}
+
+.zygma-nav-panel[data-cerrado] {
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* El que sale se va por donde vino el que entra, y el que entra llega del
+   lado contrario. Ocho es suficiente: un panel que cruza media caja se lee
+   como una diapositiva, no como una transición. */
+.zygma-nav-panel[data-cerrado][data-sentido="1"] {
+    transform: translateX(-0.5rem);
+}
+
+.zygma-nav-panel[data-cerrado][data-sentido="-1"] {
+    transform: translateX(0.5rem);
+}
+
+/* ── Respeto por quien no quiere movimiento ──────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    .zygma-nav-trigger,
+    .zygma-nav-box,
+    .zygma-nav-panel {
+        transition-duration: 0.01ms;
+    }
+}
+
+/* ── Estrecho ────────────────────────────────────────────────────────────── */
+/* Por debajo de la barra completa, la caja deja de flotar y ocupa el ancho:
+   un panel de 552px anclado a un disparador se sale de un teléfono. El alto
+   lo sigue midiendo el JS; lo que cambia es de dónde cuelga. */
+@media (max-width: 48rem) {
+    .zygma-nav-box {
+        left: 0 !important;
+        right: 0;
+        width: auto !important;
+    }
+
+}

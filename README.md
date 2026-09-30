@@ -1,0 +1,227 @@
+# zygma-ui
+
+Componentes de interfaz nativos de Zygma. Sustituyen a TallStackUI.
+
+## Por qué existe
+
+TallStackUI resuelve bien el arranque, pero deja la interfaz atada a un paquete
+de terceros: su ritmo de versiones, sus decisiones de diseño y su forma de
+personalizar. Este paquete recupera esa capa. La migración es pieza a pieza y
+sin día de corte, porque los prefijos no chocan — `x-ts-` sigue funcionando
+mientras `x-zygma-` va ocupando su sitio.
+
+## Instalación
+
+Mientras el paquete no se publique, se consume por ruta desde el repositorio
+hermano. Son tres pasos, y saltarse cualquiera de los dos últimos falla de una
+forma que no se parece a su causa.
+
+**1 · El repositorio, en `composer.json`:**
+
+```json
+"repositories": [
+    { "type": "path", "url": "../zygma-ui", "options": { "symlink": true } }
+]
+```
+
+**2 · El montaje del contenedor, si el proyecto corre en DDEV.** DDEV monta
+solo el directorio del proyecto, así que el hermano no existe dentro del
+contenedor y Composer aborta antes de instalar nada:
+
+```
+The `url` supplied for the path (../zygma-ui) repository does not exist
+```
+
+En `.ddev/docker-compose.zygma-ui.yaml`:
+
+```yaml
+services:
+  web:
+    volumes:
+      - "../../zygma-ui:/var/www/zygma-ui"
+```
+
+Va a `/var/www/zygma-ui` a propósito: el proyecto vive en `/var/www/html`, así
+que `../zygma-ui` resuelve igual dentro que fuera y el `composer.json` sirve
+para los dos. **Docker resuelve el origen desde este archivo, o sea desde
+`.ddev/`** — de ahí los dos niveles. Si te equivocas, Docker no falla: crea un
+directorio vacío y Composer dice que el paquete no se encuentra en ninguna
+versión.
+
+```bash
+composer require zygma/ui:@dev
+```
+
+El proveedor se registra solo, y el symlink hace que editar el paquete se vea
+al instante sin reinstalar nada.
+
+**3 · El escaneo de Tailwind**, en `resources/css/app.css`:
+
+```css
+@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
+```
+
+Sin esa línea las utilidades que usan los componentes no se generan y todo
+sale sin estilo. **No lo compruebes buscando una clase suelta en el bundle**:
+la aplicación usa muchas de las mismas y aparecen igual. Lo que lo distingue
+es el tamaño — en el sandbox, 811 bytes de diferencia.
+
+## Convención
+
+Un componente es una vista anónima en `resources/views/components/`, nombrada
+con el prefijo:
+
+```
+resources/views/components/zygma-tarjeta.blade.php   →   <x-zygma-tarjeta>
+```
+
+El prefijo va en el nombre del archivo y no en un namespace de Blade a
+propósito: `<x-zygma-ui::tarjeta>` obligaría a escribir el namespace en cada
+uso y haría más ruidosa la migración desde `<x-ts-...>`.
+
+## Componentes
+
+| Componente           | Qué es                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `<x-zygma-card>`      | Tarjeta bancaria: color de marca, logo, chip, número, titular y acabado (`finish`)                         |
+| `<x-zygma-pass>`      | Pase de miembro o de evento en ocho estilos (access, specimen, aurora, ledger, forge, mirror, press, noir) |
+| `<x-zygma-card.back>` | Reverso de la bancaria: banda magnética y quién la emite                                                   |
+| `<x-zygma-pass.back>` | Reverso del pase: la marca al centro sobre el mismo material                                               |
+| `<x-zygma-scene>`     | Escenario 3D en CSS: anverso, reverso, canto con grosor, giro y reflejo                                    |
+| `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos                                     |
+| `<x-zygma-select>`    | Desplegable: uno o varios de un catálogo, con búsqueda, grupos y teclado                                   |
+| `<x-zygma-fold>`      | El mismo catálogo sin flotar: la lista se abre dentro del padre, con alto fijo por `rows`                  |
+| `<x-zygma-avatar>`    | La cara de alguien: retrato, logotipo, icono o la inicial. Redonda para personas, cuadrada para marcas       |
+| `<x-zygma-roster>`    | Elegir de una lista con cara: retrato, nombre y la línea que lo sitúa. Radios nativos, con búsqueda y grupos |
+| `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones                                     |
+| `<x-zygma-slide>`     | Panel lateral: el diálogo anclado a un costado y a todo el alto, con el cuerpo desplazable por dentro |
+| `<x-zygma-btn>`       | Botón con relieve en tres variantes (primary, danger, ghost), icono por slot y estado de carga             |
+| `<x-zygma-flow>`      | Visor de flujos: dos listas de PHP —nodos y aristas— y el diagrama sale colocado, con pan y zoom           |
+| `<x-zygma-tile>`      | Distintivo de tono: icono centrado en una caja teñida por lo que significa, con halo y latido opcionales   |
+| `<x-zygma-panel>`     | Panel de contenido: marco, con cabecera y pie opcionales. Sin relleno por defecto                          |
+| `<x-zygma-stat>`      | Un dato con su nombre: rótulo en versalitas, valor y nota opcional, con tono semántico                     |
+| `<x-zygma-hint>`      | Una pista de una línea: icono a la izquierda, lo importante en negrita y el resto atenuado                 |
+| `<x-zygma-group>`     | Une botones, campos y contadores en una sola pieza: un marco y un filete entre cada dos                    |
+| `<x-zygma-segmented>` | Elegir uno: pista con ficha, o píldoras que envuelven. Radios nativos, sin JavaScript                      |
+| `<x-zygma-matrix>`    | Malla de puntos que dibuja una silueta y la recorre una onda. La marca como fondo, no un patrón          |
+| `<x-zygma-reveal>`    | Una onda de luz que descubre una forma al pasar y no deja nada detrás                                    |
+
+La tarjeta y el pase comparten la geometría física ISO/IEC 7810 ID-1 y escalan
+con el contenedor (`cqw`). Los materiales metal y cromo del pase son shaders
+WebGL que el componente inyecta una sola vez por página, con fallback en CSS;
+el QR lo genera `bacon/bacon-qr-code` si está instalado.
+
+El flujo es el único componente que empaqueta una librería de terceros: dagre
+—17 KB comprimidos— vive en `resources/js/dagre.min.js` y se sirve inline con
+el resto, una vez por página y sólo en las que pintan un flujo. Se actualiza
+copiando el `dist` de npm encima; no se lee ni se toca. A cambio, la regla que
+cumplen todos los demás sigue en pie: instalar el paquete no obliga a nadie a
+tocar su Vite.
+
+## Lo que el paquete le pide al tema
+
+Ningún componente trae paleta propia. Un paquete que la trae pelea con el tema
+de quien lo instala, así que estos toman el suyo prestado de la aplicación por
+dos vías:
+
+**Custom properties `--ui-*`**, que es de donde salen los degradados y los
+realces que el CSS del paquete dibuja:
+
+| Token                   | Para qué                                   |
+| ----------------------- | ------------------------------------------ |
+| `--ui-panel`            | El fondo del panel desplegado              |
+| `--ui-panel-grad-amber` | El brillo de esquina del campo y del panel |
+| `--ui-option-active`    | La fila bajo el puntero o bajo el teclado  |
+| `--ui-primary-500`      | La opción elegida y los acentos            |
+| `--ui-danger`           | El aviso de campo inválido                 |
+| `--ui-canvas`           | El fondo del lienzo de un flujo            |
+| `--ui-dot-grid`         | Los puntos de su rejilla                   |
+| `--ui-line-strong`      | El trazo de una arista en reposo           |
+| `--ui-info`             | La luz del borde de un nodo en curso       |
+| `--ui-success`          | Lo que enciende una aprobación             |
+| `--ui-shadow-sm`        | La sombra de un grupo                      |
+| `--ui-content-subtle`   | El marco de un campo en reposo             |
+| `--ui-content-muted`    | El color de un azulejo sin tono            |
+
+Cada uno lleva un valor de respaldo al lado: si falta, el componente no se
+rompe, pero deja de seguir al tema.
+
+**Nombres de color de Tailwind** —`content`, `content-muted`, `content-subtle`,
+`content-invert`, `line`, `panel`, `panel-alt`, `canvas`, `danger`, `warning`,
+`info`, `success`, más la escala `primary-*`—, expuestos con `@theme inline`. Para que Tailwind genere sus
+utilidades, la aplicación consumidora tiene que escanear las vistas del
+paquete:
+
+```css
+@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
+```
+
+## Etiqueta de origen
+
+En una vitrina cada componente se presenta con de dónde viene. Tres valores, y
+el tercero es el que no tenía nombre en ningún sitio:
+
+| Etiqueta                | Qué significa                                                                                              |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `zygma`                  | Escrito aquí, sin equivalente en TallStackUI                                                               |
+| `TallStackUI`           | El de TallStackUI, tal como viene                                                                          |
+| `TallStackUI reescrito` | El de TallStackUI con su interior reescrito por CSS: la etiqueta dice «ts» pero lo que se pinta es nuestro |
+
+## Para agentes
+
+El paquete lleva su propia documentación para agentes, y Boost la recoge sola
+al instalarlo — no hay que copiarla a la aplicación:
+
+| Archivo | Cuándo se carga |
+| --- | --- |
+| `resources/boost/guidelines/core.blade.php` | Siempre. El roster, el contrato de no traer paleta y un puntero a la skill |
+| `resources/boost/skills/zygma-ui-components/SKILL.md` | A demanda, cuando la tarea toca uno de estos componentes |
+
+El reparto no es de estilo: el guideline se paga en cada turno del agente, así
+que solo lleva lo que hay que saber siempre. El detalle —formas del catálogo,
+tokens, geometría, trampas— vive en la skill, que se abre cuando hace falta.
+
+**Los props no se documentan ahí.** La lista autoritativa es el bloque
+`@props` de cada componente, que no se queda viejo. Lo que la documentación
+para agentes recoge es lo que ese bloque no dice.
+
+`DocumentacionParaAgentesTest` la vigila: que el roster tenga todos los
+componentes, que el guideline compile como Blade y no pase de 45 líneas, que
+la skill declare sus disparadores, y que no consuma un token `--ui-*` sin
+documentarlo.
+
+### La hoja del botón se importa, no se inyecta
+
+`<x-zygma-btn>` es el único componente cuyo CSS no viaja dentro. Se importa
+desde el CSS de la aplicación:
+
+```css
+@import "../../vendor/zygma/ui/resources/css/zygma-btn.css";
+```
+
+El resto inyecta su hoja con `@once` y eso funciona porque se montan dentro
+del elemento raíz de quien los usa. El botón no puede: puede ser el primer
+nodo de un componente Livewire, y entonces su `<style>` queda como segundo
+elemento raíz y Livewire aborta con «only supports one HTML element per
+component».
+
+El singleton `zygma-ui.btn-styles` sigue existiendo para quien sepa que su
+botón nunca abre un componente.
+
+## Publicables
+
+```bash
+php artisan vendor:publish --tag=zygma-ui-css     # a resources/css/zygma-ui
+php artisan vendor:publish --tag=zygma-ui-lang    # a lang/vendor/zygma-ui
+```
+
+## Pruebas
+
+```bash
+composer install
+vendor/bin/phpunit
+vendor/bin/pint
+```
+
+Sin base de datos: lo que se comprueba de un componente es el HTML que
+renderiza.

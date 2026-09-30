@@ -1,0 +1,182 @@
+/*
+ * La lista de identidades: <x-zygma-roster>.
+ *
+ * Elegir a alguien —o algo con cara— de un catálogo. Sale de
+ * `contact-select` de la app de origen, un componente de 8.6K usado en siete
+ * formularios: cada fila lleva retrato, nombre, una línea que lo sitúa
+ * («Hermana», «Sin parentesco») y a veces una etiqueta al final.
+ *
+ * Por qué no es el select ni el pliegue: los dos miden 2rem de fila, que es
+ * lo que mide una línea de texto. Una cara pide 2.25rem ella sola. No es un
+ * ajuste de altura, es otra densidad: con retrato la lista se recorre
+ * mirando, y sin él se recorre leyendo.
+ *
+ * El acento de marca tiñe la fila elegida y nada más. Es la regla D18 de
+ * la app de origen: el acento es selección, no estado. Un contacto no es «bueno» ni
+ * «urgente», así que el tono queda libre para lo que sí lo sea.
+ *
+ * La cara de cada fila la pinta <x-zygma-avatar>, que trae su propia hoja.
+ *
+ * Contrato: --ui-line, --ui-panel, --ui-panel-alt, --ui-content,
+ * --ui-content-subtle, --ui-primary-500, --ui-danger.
+ */
+
+@layer components {
+    .zygma-roster {
+        overflow: hidden;
+        border: 1px solid var(--ui-line, #d4d2cf);
+        border-radius: 0.5rem;
+        background-color: var(--ui-panel, #fff);
+    }
+
+    /* A sangre: sin caja propia, para cuando el roster ES la lista de su
+       contenedor y no un campo dentro de un formulario. */
+    .zygma-roster-flush {
+        border: 0;
+        border-radius: 0;
+        background-color: transparent;
+    }
+
+    .zygma-roster-buscador {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        border-bottom: 1px solid var(--ui-line, #d4d2cf);
+        padding: 0.5rem 0.75rem;
+    }
+
+    .zygma-roster-buscador input {
+        width: 100%;
+        border: 0;
+        background-color: transparent;
+        padding: 0;
+        font-size: 0.875rem;
+        color: var(--ui-content, #1c1b1a);
+    }
+
+    .zygma-roster-buscador input:focus {
+        outline: none;
+        box-shadow: none;
+    }
+
+    /* El alto lo manda `rows` y no el catálogo: con seis fichas o con
+       seiscientas la lista mide lo mismo, así que buscar no mueve lo que hay
+       debajo. Es la misma regla que sostiene al pliegue. */
+    .zygma-roster-lista {
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        height: var(--zygma-roster-alto);
+    }
+
+    /* El encabezado de grupo se queda pegado arriba: una lista agrupada que se
+       desplaza pierde de vista bajo qué grupo va uno. */
+    .zygma-roster-grupo {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background-color: var(--ui-panel-alt, #f5f4f2);
+        padding: 0.25rem 0.75rem;
+        font-size: 0.625rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    /* El alto va declarado y no lo deja al contenido: así `rows` × 3.5rem es
+       el alto de verdad y no una aproximación. Medido sin esto, la fila salía
+       de 60px porque el `line-height` lo pone la aplicación anfitriona, y con
+       `rows="3"` la tercera aparecía recortada por abajo. */
+    .zygma-roster-fila {
+        position: relative;
+        display: flex;
+        box-sizing: border-box;
+        height: 3.5rem;
+        cursor: pointer;
+        align-items: center;
+        gap: 0.75rem;
+        border-bottom: 1px solid color-mix(in oklch, var(--ui-line, #d4d2cf) 60%, transparent);
+        padding: 0.5rem 0.75rem;
+        text-align: start;
+        transition: background-color 120ms;
+    }
+
+    .zygma-roster-fila:last-child {
+        border-bottom: 0;
+    }
+
+    .zygma-roster-fila:hover {
+        background-color: var(--ui-panel-alt, #f5f4f2);
+    }
+
+    /* El teclado entra por el radio, que está escondido a la vista pero no
+       para el foco: el anillo se pinta sobre la fila, que es lo que se ve. */
+    .zygma-roster-fila:has(:focus-visible) {
+        outline: 2px solid var(--ui-primary-500, #e85002);
+        outline-offset: -2px;
+    }
+
+    .zygma-roster-fila:has(:checked) {
+        background-color: color-mix(in oklch, var(--ui-primary-500, #e85002) 10%, transparent);
+    }
+
+    /* El filete de la izquierda es lo que distingue «elegido» de «el ratón
+       está encima»: los dos tiñen, y sin él son el mismo gesto. */
+    .zygma-roster-fila:has(:checked)::before {
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        width: 2px;
+        background-color: var(--ui-primary-500, #e85002);
+    }
+
+
+
+
+
+    .zygma-roster-nombre {
+        overflow: hidden;
+        font-size: 0.875rem;
+        font-weight: 500;
+        line-height: 1.25;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ui-content, #1c1b1a);
+    }
+
+    .zygma-roster-nota {
+        overflow: hidden;
+        font-size: 0.75rem;
+        line-height: 1.3;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    .zygma-roster-etiqueta {
+        flex-shrink: 0;
+        font-size: 0.625rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    /* El vacío ocupa la caja entera y va centrado. Como una fila más se leería
+       como la primera opción, y lo que dice no es una opción: es que no hay
+       ninguna. */
+    .zygma-roster-vacio {
+        display: flex;
+        height: 100%;
+        align-items: center;
+        justify-content: center;
+        padding: 1.5rem 0.75rem;
+        text-align: center;
+        font-size: 0.75rem;
+        color: var(--ui-content-subtle, #666462);
+    }
+
+    .zygma-roster-error {
+        border-color: var(--ui-danger, #dc2626);
+    }
+}

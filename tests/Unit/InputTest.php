@@ -1,0 +1,247 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Zygma\Ui\Tests\Unit;
+
+use Zygma\Ui\Tests\TestCase;
+use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
+use PHPUnit\Framework\Attributes\DataProvider;
+
+/**
+ * `<x-zygma-input>` tiene cuatro cosas que fallan sin que nada reviente: de
+ * dónde saca el nombre del campo para pintar el error, si el rótulo queda
+ * atado al control, a qué elemento va cada atributo, y si un campo con afijo
+ * mide lo mismo que uno sin él.
+ */
+class InputTest extends TestCase
+{
+    private function render(string $blade, array $data = []): string
+    {
+        return (string) preg_replace('/<style>.*?<\/style>/s', '', Blade::render($blade, $data));
+    }
+
+    /**
+     * `$errors` no se pasa como dato: un componente anónimo no ve el ámbito
+     * de la vista que lo monta. En producción lo comparte un middleware del
+     * grupo `web` con `View::share`, y eso es lo que se imita aquí.
+     */
+    private function conError(string $campo, string $blade): string
+    {
+        $bolsa = new ViewErrorBag;
+        $bolsa->put('default', new MessageBag([$campo => ['Este campo es obligatorio.']]));
+
+        View::share('errors', $bolsa);
+
+        try {
+            return $this->render($blade);
+        } finally {
+            View::share('errors', new ViewErrorBag);
+        }
+    }
+
+    /**
+     * El rótulo apunta al campo. Si el `for` y el `id` se separan, un lector
+     * de pantalla anuncia un control sin nombre y nada falla a la vista.
+     */
+    public function test_el_rotulo_queda_atado_al_campo(): void
+    {
+        $html = $this->render('<x-zygma-input label="Titular" />');
+
+        $this->assertSame(1, preg_match('/<label for="([^"]+)"/', $html, $m));
+        $this->assertStringContainsString('id="'.$m[1].'"', $html);
+    }
+
+    public function test_dos_campos_no_comparten_identificador(): void
+    {
+        $html = $this->render('<x-zygma-input label="A" /><x-zygma-input label="B" />');
+
+        preg_match_all('/<label for="([^"]+)"/', $html, $ids);
+        $this->assertCount(2, array_unique($ids[1]));
+    }
+
+    /**
+     * El nombre del campo sale de cualquier `wire:model`, encadene los
+     * modificadores que encadene. La versión que busca tres variantes sueltas
+     * deja fuera `wire:model.live.debounce.400ms`, que es real y frecuente.
+     *
+     * @return array<string, array{string}>
+     */
+    public static function modelos(): array
+    {
+        return [
+            'a secas' => ['wire:model'],
+            'en vivo' => ['wire:model.live'],
+            'al salir' => ['wire:model.blur'],
+            'en vivo y al salir' => ['wire:model.live.blur'],
+            'en vivo con espera' => ['wire:model.live.debounce.400ms'],
+        ];
+    }
+
+    #[DataProvider('modelos')]
+    public function test_el_error_se_pinta_venga_como_venga_el_modelo(string $modificador): void
+    {
+        $html = $this->conError('form.alias', '<x-zygma-input label="Alias" '.$modificador.'="form.alias" />');
+
+        $this->assertStringContainsString('Este campo es obligatorio.', $html, "no pintó el error con $modificador");
+        $this->assertStringContainsString('aria-invalid="true"', $html);
+        $this->assertStringContainsString('zygma-campo-invalid', $html);
+    }
+
+    /**
+     * Un campo sin `wire:model` no se cuelga el error de otro.
+     *
+     * `MessageBag::has(null)` devuelve si hay algún error, no si lo hay para
+     * un campo sin nombre, así que un `@error` sin guarda pinta el primer
+     * mensaje del formulario bajo un campo que no lo pidió.
+     */
+    public function test_un_campo_sin_modelo_no_se_cuelga_el_error_de_otro(): void
+    {
+        $html = $this->conError('form.alias', '<x-zygma-input label="Folio" value="MX-00421" disabled />');
+
+        $this->assertStringNotContainsString('Este campo es obligatorio.', $html);
+        $this->assertStringNotContainsString('aria-invalid', $html);
+    }
+
+    public function test_sin_error_no_hay_aviso(): void
+    {
+        $html = $this->render('<x-zygma-input label="Alias" wire:model="form.alias" />');
+
+        $this->assertStringNotContainsString('aria-invalid', $html);
+        $this->assertStringNotContainsString('zygma-campo-invalid', $html);
+    }
+
+    /**
+     * Los atributos nativos viajan en la bolsa y llegan al control, no al
+     * bloque: un `placeholder` en el `<div>` de fuera no hace nada.
+     */
+    public function test_los_atributos_nativos_llegan_al_control(): void
+    {
+        $html = $this->render('<x-zygma-input label="Monto" type="number" min="0" step="0.01" maxlength="8" placeholder="0.00" wire:model="form.monto" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*type="number"/', $html);
+        foreach (['min="0"', 'step="0.01"', 'maxlength="8"', 'placeholder="0.00"', 'wire:model="form.monto"'] as $a) {
+            $this->assertMatchesRegularExpression('/<input[^>]*'.preg_quote($a, '/').'/', $html, "falta $a en el control");
+        }
+    }
+
+    /** La clase que pone quien lo usa es del bloque, que es lo que se coloca. */
+    public function test_la_clase_va_al_bloque_y_no_al_control(): void
+    {
+        $html = $this->render('<x-zygma-input label="A" class="md:col-span-2" />');
+
+        $this->assertMatchesRegularExpression('/<div[^>]*class="[^"]*md:col-span-2/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]*md:col-span-2/', $html);
+    }
+
+    public function test_con_filas_es_un_area_de_texto(): void
+    {
+        $html = $this->render('<x-zygma-input label="Notas" rows="4" wire:model="form.notas" />');
+
+        $this->assertStringContainsString('<textarea', $html);
+        $this->assertStringContainsString('rows="4"', $html);
+        $this->assertStringNotContainsString('<input', $html);
+    }
+
+    /**
+     * Un campo con afijo mide lo mismo que uno sin él. El marco pasa a la
+     * caja, así que al control hay que descontarle sus dos píxeles de borde;
+     * sin eso, dos campos hermanos quedan desalineados.
+     */
+    public function test_el_afijo_no_cambia_el_alto_del_campo(): void
+    {
+        $solo = $this->render('<x-zygma-input label="A" />');
+        $conAfijo = $this->render('<x-zygma-input label="A" prefix="$" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*\bh-9\b/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*h-\[34px\]/', $conAfijo);
+        $this->assertStringContainsString('zygma-campo-caja', $conAfijo);
+        $this->assertStringContainsString('<span class="zygma-campo-afijo">$</span>', $conAfijo);
+    }
+
+    public function test_el_sufijo_va_detras_del_control(): void
+    {
+        $html = $this->render('<x-zygma-input label="Tasa" suffix="%" />');
+
+        $this->assertSame(1, preg_match('/<input.*?<span class="zygma-campo-afijo">%<\/span>/s', $html));
+    }
+
+    public function test_lo_obligatorio_se_anuncia_ademas_del_asterisco(): void
+    {
+        $html = $this->render('<x-zygma-input label="Alias" required />');
+
+        // El asterisco es decorativo; quien informa es el rótulo de al lado,
+        // que además se traduce.
+        $this->assertStringContainsString('aria-hidden="true">*</span>', $html);
+        $this->assertStringContainsString('sr-only">(required)', $html);
+
+        $this->app->setLocale('es');
+        $this->assertStringContainsString('sr-only">(obligatorio)', $this->render('<x-zygma-input label="Alias" required />'));
+    }
+
+    public function test_la_pista_sale_debajo(): void
+    {
+        $html = $this->render('<x-zygma-input label="Alias" hint="Como lo llamas tú." />');
+
+        $this->assertStringContainsString('Como lo llamas tú.', $html);
+    }
+
+    /**
+     * En modo dinero el `wire:model` va al elemento de Alpine y NO al control.
+     *
+     * Si se cuela en el control, Livewire guarda el texto que se ve —«1,250.50»,
+     * con su coma— en una columna de enteros. La columna es `integer`, así que
+     * el valor llega truncado o en cero y nadie ve un error.
+     */
+    public function test_en_dinero_el_modelo_va_al_elemento_de_alpine(): void
+    {
+        $html = $this->render('<x-zygma-input label="Monto" money prefix="$" wire:model="form.amount_cents" />');
+
+        $this->assertMatchesRegularExpression('/<div[^>]*x-modelable="centavos"[^>]*wire:model="form\.amount_cents"|<div[^>]*wire:model="form\.amount_cents"[^>]*x-modelable="centavos"/', $html);
+        $this->assertDoesNotMatchRegularExpression('/<input[^>]*wire:model/', $html);
+        $this->assertStringContainsString('zygmaMoney({ decimales: 2 })', $html);
+    }
+
+    /** Los decimales de la moneda llegan al JS, no se dan por supuestos. */
+    public function test_los_decimales_son_del_consumidor(): void
+    {
+        $this->assertStringContainsString('zygmaMoney({ decimales: 0 })', $this->render('<x-zygma-input label="Yenes" money :decimals="0" />'));
+    }
+
+    /**
+     * El control de dinero es de texto. Un `type="number"` no admite
+     * separadores de millares ni deja mover el cursor entre ellos.
+     */
+    public function test_el_control_de_dinero_es_de_texto(): void
+    {
+        $html = $this->render('<x-zygma-input label="Monto" money prefix="$" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*type="text"/', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*inputmode="decimal"/', $html);
+        $this->assertMatchesRegularExpression('/<input[^>]*x-model="texto"/', $html);
+    }
+
+    /** Sin un campo de dinero en la página, su JS no entra. */
+    public function test_el_js_del_dinero_solo_entra_si_hace_falta(): void
+    {
+        $this->assertStringNotContainsString('zygmaMoney', Blade::render('<x-zygma-input label="Alias" />'));
+        $this->assertStringContainsString('zygmaMoney', Blade::render('<x-zygma-input label="Monto" money />'));
+    }
+
+    public function test_el_js_del_dinero_va_una_sola_vez(): void
+    {
+        $html = Blade::render('<x-zygma-input label="A" money /><x-zygma-input label="B" money />');
+
+        $this->assertSame(1, substr_count($html, 'function aCentavos('));
+    }
+
+    public function test_la_hoja_va_una_sola_vez(): void
+    {
+        $html = Blade::render('<x-zygma-input label="A" /><x-zygma-input label="B" />');
+
+        $this->assertSame(1, substr_count($html, '.zygma-campo-caja {'));
+    }
+}
