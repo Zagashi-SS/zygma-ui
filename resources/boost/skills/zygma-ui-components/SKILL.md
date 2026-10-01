@@ -3,8 +3,9 @@ name: zygma-ui-components
 description: >-
     Construye interfaces con los componentes Blade de zygma/ui. Actívala al escribir o
     modificar un x-zygma-select, x-zygma-fold, x-zygma-card, x-zygma-pass, x-zygma-scene, x-zygma-flow, x-zygma-tile,
-    x-zygma-group, x-zygma-segmented, x-zygma-input, x-zygma-stat, x-zygma-hint o x-zygma-panel; al escribir un
-    campo de un formulario; al enseñar una cifra con su nombre; al dar un ejemplo o una pista de una línea; al envolver contenido en una
+    x-zygma-group, x-zygma-segmented, x-zygma-input, x-zygma-stat, x-zygma-hint, x-zygma-badge, x-zygma-code, x-zygma-callout o x-zygma-panel; al
+    mostrar un bloque de código o un aviso, o al pintar los de un markdown; al escribir un
+    campo de un formulario; al enseñar una cifra con su nombre; al etiquetar un dato con su estado; al dar un ejemplo o una pista de una línea; al envolver contenido en una
     caja con su cabecera;
     al unir varios botones en una barra o al elegir entre unas pocas opciones con todas a la vista;
     al marcar algo con un icono de tono —aviso, error, información, éxito—; al pasar opciones,
@@ -114,6 +115,14 @@ El paquete no trae paleta. Consume lo que la aplicación define, por dos vías.
 | `--ui-shadow-sm` | La sombra de un grupo. Lo expone el tema como `shadow-sm`, así que cambia con él |
 | `--ui-content-subtle` | El marco de un campo en reposo, y el afijo que lo acompaña |
 | `--ui-content-muted` | El color de un azulejo sin tono, en `@layer components` para que una utilidad del consumidor gane |
+| `--ui-code-bg` | El fondo de un bloque de código. Sin él, `--ui-panel-alt` |
+| `--ui-code-keyword` `--ui-code-type` | Palabras reservadas, y nombres de clase o de tipo. Sin ellos, `--ui-primary-500` |
+| `--ui-code-string` | Cadenas. Sin él, `--ui-success` |
+| `--ui-code-comment` | Comentarios, en cursiva. Sin él, `--ui-content-subtle` |
+| `--ui-code-number` | Números, y colores y medidas en CSS. Sin él, `--ui-warning` |
+| `--ui-code-variable` | Variables, y los `{{ }}` de una plantilla. Sin él, `--ui-info` |
+| `--ui-code-function` | Llamadas a función, y comandos en bash. Sin él, `--ui-content` |
+| `--ui-warning` | El respaldo de los números de un bloque de código |
 
 Cada uno lleva valor de respaldo: si falta, el componente no se rompe, pero
 deja de seguir al tema.
@@ -255,6 +264,42 @@ El CSS que el paquete inyecta no tiene este problema **ni este fallback**: ahí
 no hay compilador, el `color-mix` viaja solo y o funciona o no se pinta nada.
 Es una asimetría real entre los dos caminos, y quien compare los dos bundles
 va a pensar que uno de los dos está mal.
+
+## x-zygma-code
+
+Un bloque de código con el lenguaje en la cabecera, botón de copiar y color
+puesto en el servidor por `Support\Highlighter`: no carga nada en el
+navegador.
+
+```blade
+<x-zygma-code lang="php" :code="$fuente" />
+```
+
+- **El código entra por `code`, nunca por el slot.** En un slot Blade
+  compilaría las llaves y los `@` del propio ejemplo.
+- **Para los bloques de un markdown**, `Support\CodeExtension`:
+  `str($md)->markdown(['html_input' => 'escape'], [new CodeExtension])`. El
+  lenguaje es la primera palabra tras las tres comillas.
+- **Lenguajes:** PHP por el tokenizador nativo; JavaScript/TypeScript, bash,
+  SQL, CSS, JSON, YAML y marcado (HTML, Blade, Astro, Vue) por reglas. Lo que
+  no conoce sale como texto, escapado y sin color.
+
+## x-zygma-callout
+
+Un aviso dentro de un texto, en tarjeta delgada: icono y color de su tono,
+un título y el cuerpo.
+
+```blade
+<x-zygma-callout tone="warning" title="El error típico">El cuerpo.</x-zygma-callout>
+```
+
+- **Tonos:** `note` (un dato), `tip` (un atajo), `important` (la regla del
+  tema), `warning` (un error típico) y `caution` (algo que rompe). Sin
+  `title`, sale el nombre del tono traducido.
+- **Desde un markdown**, `Support\CalloutExtension` convierte una cita que
+  empieza con `[!TIPO]` (la sintaxis de GitHub) y acepta un título en la
+  misma línea: `> [!TIP] Cuándo usar cada una`. Una cita sin marca sale
+  como cita.
 
 ## x-zygma-select
 
@@ -1124,6 +1169,50 @@ repetir el rótulo en cada fila es ruido.
 
 El componente es un dato, no una fila de datos. El `flex`, el hueco y el filete
 vertical entre dos los pone la vista, que es la que sabe cuántos caben.
+
+## x-zygma-badge
+
+Una etiqueta corta al lado de un dato. El tratamiento sale de lo que
+significa (regla D18 de la app de origen), y son tres:
+
+| Uso | Props | Cómo se ve |
+|---|---|---|
+| Dato categórico —un parentesco— | sin `tone` | Contorno fino, sin color ni punto |
+| Estado normal, uno de varios esperados | `tone` | Contorno, texto del color y un punto |
+| Estado excepcional, pide atención | `tone` + `strong` | Fondo tintado, sin punto |
+
+| Prop | Tipo | Qué hace |
+|---|---|---|
+| `tone` | `?string` | `success`, `warning`, `danger`, `info` o `neutral`. `neutral` es un estado sin color («Inactivo»): lleva punto, y eso lo separa del dato categórico |
+| `strong` | `bool` | Estado excepcional: fondo tintado en vez de punto |
+| `icon` | `?string` | Nombre de un icono de blade-icons (`lucide-link`), no marcado. Ocupa el lugar del punto en los tres tratamientos |
+
+```blade
+<x-zygma-badge>Papá</x-zygma-badge>
+<x-zygma-badge tone="success">Vinculado</x-zygma-badge>
+<x-zygma-badge tone="danger" strong>Eliminado</x-zygma-badge>
+<x-zygma-badge tone="success" icon="lucide-link" data-tooltip="Desde el 3 de mayo">Contacto vinculado</x-zygma-badge>
+<x-zygma-badge :icon="$parentesco->icon">{{ $parentesco->name }}</x-zygma-badge>
+```
+
+### El icono en lugar del punto
+
+Con `icon` la pastilla abre con el icono, en `currentColor`; sin él y con tono
+no fuerte, con el punto. Nunca los dos: antes el icono iba en el slot y con
+`tone` salían juntos, y la salida era quitar el tono —y el color— para perder
+el punto.
+
+`icon` es un nombre y no un slot porque suele llegar de una variable, como el
+icono de un parentesco guardado en la base. Se pinta con `svg()`: el paquete no
+instala blade-icons, y sin él en la aplicación el nombre se ignora y queda el
+punto.
+
+### Si todo es `strong`, nada lo es
+
+`strong` es para lo que interrumpe —«Eliminado», «Vencida»—. En una columna de
+estados normales, un fondo tintado en cada fila la convierte en una mancha y
+el ojo deja de recorrerla. El acento de marca no es un tono: significa
+selección, no estado.
 
 ## x-zygma-hint
 

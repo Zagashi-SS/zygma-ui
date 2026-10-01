@@ -20,9 +20,9 @@ equivalente de TallStackUI.
 <x-zygma-card.back /> y <x-zygma-pass.back />   Sus reversos: la banda, y la marca
 <x-zygma-scene />       Escenario 3D en CSS: anverso, reverso, canto y giro
 <x-zygma-flow />        Visor de flujos: el grafo se escribe en PHP y sale colocado
-<x-zygma-tile />        Distintivo de tono: icono en una caja teñida con relieve, halo, latido y movimiento
+<x-zygma-tile /> y <x-zygma-badge />   Distintivo de tono en una caja teñida con relieve y movimiento; y la insignia junto a un dato: categórica, estado o excepcional
 <x-zygma-panel />       Panel de contenido: marco, cabecera y pie opcionales, y luz de cabecera
-<x-zygma-stat /> y <x-zygma-hint />   Un dato con su nombre, rótulo, valor y nota; y una pista de una línea con icono
+<x-zygma-stat />, <x-zygma-hint />, <x-zygma-callout /> y <x-zygma-code />   Un dato con su nombre, rótulo, valor y nota; una pista de una línea; un aviso en tarjeta delgada; y un bloque de código con su lenguaje y su color
 <x-zygma-group />       Une botones, campos y contadores en una sola pieza
 <x-zygma-segmented />   Elegir uno de unos pocos, todos a la vista, sobre radios nativos
 <x-zygma-matrix />      Malla de puntos que dibuja una silueta, con una onda: la marca de fondo

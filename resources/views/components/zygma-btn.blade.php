@@ -11,11 +11,16 @@
 
     $alto = $size === 'md' ? 'h-[38px] rounded-lg px-4' : 'h-8 rounded-md px-3';
 
-    // Con `wire:target` el botón está ocupado y vuelve solo; sin él, cerrado
-    // por una condición hasta que el usuario haga otra cosa. No llevan el
-    // mismo cursor: un reloj de arena sobre una puerta cerrada promete una
-    // espera que no acaba.
-    $cursorApagado = $target ? 'disabled:cursor-wait' : 'disabled:cursor-not-allowed';
+    // Apagado hay dos cosas distintas, y no se deciden por tener `target`:
+    //   - cerrado por una condición («no se puede»): cursor prohibido y, en
+    //     las variantes con relleno, un gris neutro sin degradado. Con el
+    //     degradado a media opacidad se seguía viendo pulsable.
+    //   - ocupado mientras carga: sólo mientras Livewire tiene la petición en
+    //     vuelo, marcado con `zygma-btn-cargando`. Conserva su relleno, gira el
+    //     icono y lleva el reloj de arena, porque vuelve solo.
+    // Antes el reloj salía de tener `target`, y un formulario que siempre lo
+    // pasa enseñaba espera en un «Guardar» cerrado por validación: un reloj
+    // de arena sobre una puerta cerrada promete una espera que no acaba.
 
     // `zygma-btn` es el gancho de la hoja, no un estilo: desde ahí se le da
     // tamaño a un icono de slot que venga sin él. El fantasma no tiene clase de
@@ -23,7 +28,7 @@
     $base = 'zygma-btn group relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm '
         .'transition-[transform,box-shadow,background-color] duration-150 ease-out '
         .'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 '
-        .$cursorApagado.' disabled:opacity-70';
+        .'disabled:cursor-not-allowed';
 
     // El relleno con relieve y el gesto de subir un píxel al pasar viven en la
     // hoja del paquete; aquí sólo se elige cuál. El destructivo no sale de
@@ -32,7 +37,7 @@
     $variants = [
         'primary' => 'zygma-btn-primary font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
         'danger' => 'zygma-btn-danger font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
-        'ghost' => 'font-medium text-content-muted hover:bg-panel-alt hover:text-content',
+        'ghost' => 'font-medium text-content-muted hover:bg-panel-alt hover:text-content disabled:opacity-60 disabled:hover:bg-transparent',
     ];
 
     $girando = 'width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -52,7 +57,7 @@
          navegación de Livewire lo escribe al usar el componente, igual que lo
          escribiría en un `<a>`, y la bolsa de atributos lo lleva. --}}
     @if ($href) href="{{ $href }}" @else type="{{ $type }}" @endif
-    @if ($target) wire:loading.attr="disabled" wire:target="{{ $target }}" @endif
+    @if ($target) wire:loading.attr="disabled" wire:loading.class="zygma-btn-cargando" wire:target="{{ $target }}" @endif
     {{ $attributes->class([$base, $alto, $variants[$variant] ?? $variants['ghost']]) }}
 >
     {{-- El icono va por SLOT y no por prop: dice qué hace este botón, y eso

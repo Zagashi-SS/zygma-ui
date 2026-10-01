@@ -6,6 +6,7 @@ namespace Zygma\Ui\Tests\Unit;
 
 use Zygma\Ui\Tests\TestCase;
 use Illuminate\Support\Facades\Blade;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * `<x-zygma-btn>` se comprueba por lo que renderiza: qué etiqueta elige, qué
@@ -60,7 +61,7 @@ class BtnTest extends TestCase
         ];
     }
 
-    #[\PHPUnit\Framework\Attributes\DataProvider('variantes')]
+    #[DataProvider('variantes')]
     public function test_la_variante_elige_el_relleno(string $variante, string $clase): void
     {
         $html = $this->render('<x-zygma-btn variant="'.$variante.'">X</x-zygma-btn>');
@@ -156,19 +157,40 @@ class BtnTest extends TestCase
     }
 
     /**
-     * El cursor de apagado distingue ocupado de cerrado.
-     *
-     * Con `target` el botón vuelve solo; sin él está cerrado hasta que el
-     * usuario haga otra cosa, y un reloj de arena sobre una puerta cerrada
-     * promete una espera que no acaba.
+     * Cerrado y ocupado no se confunden. El cursor prohibido va siempre en el
+     * apagado; el reloj de arena sólo cuando Livewire marca la carga, y eso
+     * no depende de tener `target`: un formulario que siempre lo pasa
+     * enseñaba espera en un «Guardar» cerrado por validación.
      */
-    public function test_el_cursor_de_apagado_sale_del_target(): void
+    public function test_el_reloj_solo_sale_mientras_carga(): void
     {
-        $ocupado = $this->render('<x-zygma-btn target="guardar">X</x-zygma-btn>');
-        $cerrado = $this->render('<x-zygma-btn>X</x-zygma-btn>');
+        $conTarget = $this->render('<x-zygma-btn target="guardar">X</x-zygma-btn>');
+        $sinTarget = $this->render('<x-zygma-btn>X</x-zygma-btn>');
 
-        $this->assertStringContainsString('disabled:cursor-wait', $this->clases($ocupado));
-        $this->assertStringContainsString('disabled:cursor-not-allowed', $this->clases($cerrado));
+        $this->assertStringContainsString('disabled:cursor-not-allowed', $this->clases($conTarget));
+        $this->assertStringNotContainsString('cursor-wait', $this->clases($conTarget));
+        $this->assertStringContainsString('wire:loading.class="zygma-btn-cargando"', $conTarget);
+
+        $this->assertStringContainsString('disabled:cursor-not-allowed', $this->clases($sinTarget));
+        $this->assertStringNotContainsString('zygma-btn-cargando', $sinTarget);
+    }
+
+    /**
+     * Cerrado, un botón con relleno pierde el degradado: a media opacidad se
+     * seguía viendo pulsable. La regla vive en la hoja, que se importa desde
+     * la aplicación, así que se comprueba ahí; y excluye la carga, que
+     * también es `disabled` pero conserva su relleno.
+     */
+    public function test_cerrado_pierde_el_relleno_pero_no_mientras_carga(): void
+    {
+        $hoja = (string) file_get_contents(__DIR__.'/../../resources/css/zygma-btn.css');
+
+        $this->assertStringContainsString('.zygma-btn-primary:disabled:not(.zygma-btn-cargando)', $hoja);
+        $this->assertStringContainsString('.zygma-btn-danger:disabled:not(.zygma-btn-cargando)', $hoja);
+        $this->assertMatchesRegularExpression('/:disabled:not\(\.zygma-btn-cargando\)\s*\{[^}]*background-image:\s*none/', $hoja);
+
+        // Ya no hay media opacidad sobre el relleno.
+        $this->assertStringNotContainsString('disabled:opacity-70', $this->clases($this->render('<x-zygma-btn>X</x-zygma-btn>')));
     }
 
     public function test_el_tamano_md_es_mas_alto(): void

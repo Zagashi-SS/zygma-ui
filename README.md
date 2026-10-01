@@ -98,9 +98,12 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | `<x-zygma-btn>`       | Botón con relieve en tres variantes (primary, danger, ghost), icono por slot y estado de carga             |
 | `<x-zygma-flow>`      | Visor de flujos: dos listas de PHP —nodos y aristas— y el diagrama sale colocado, con pan y zoom           |
 | `<x-zygma-tile>`      | Distintivo de tono: icono centrado en una caja teñida por lo que significa, con halo y latido opcionales   |
+| `<x-zygma-badge>`     | Insignia junto a un dato: categórica, estado con punto o excepcional con fondo, e icono en lugar del punto |
 | `<x-zygma-panel>`     | Panel de contenido: marco, con cabecera y pie opcionales. Sin relleno por defecto                          |
 | `<x-zygma-stat>`      | Un dato con su nombre: rótulo en versalitas, valor y nota opcional, con tono semántico                     |
 | `<x-zygma-hint>`      | Una pista de una línea: icono a la izquierda, lo importante en negrita y el resto atenuado                 |
+| `<x-zygma-code>`      | Un bloque de código con su lenguaje, botón de copiar y color puesto en el servidor                         |
+| `<x-zygma-callout>`   | Un aviso en tarjeta delgada, en cinco tonos; desde markdown con `> [!TIP]`                                 |
 | `<x-zygma-group>`     | Une botones, campos y contadores en una sola pieza: un marco y un filete entre cada dos                    |
 | `<x-zygma-segmented>` | Elegir uno: pista con ficha, o píldoras que envuelven. Radios nativos, sin JavaScript                      |
 | `<x-zygma-matrix>`    | Malla de puntos que dibuja una silueta y la recorre una onda. La marca como fondo, no un patrón          |

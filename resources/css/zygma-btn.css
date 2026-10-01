@@ -103,6 +103,31 @@
       color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 30%, transparent);
 }
 
+/* Cerrado por una condición: un gris neutro, sin degradado ni halo. Con el
+ * relleno a media opacidad el botón se seguía leyendo pulsable, sobre todo en
+ * oscuro, donde el naranja apenas se apaga. El texto baja a content-muted,
+ * que sigue legible —4.5:1 sobre panel-alt en los dos temas— porque el botón
+ * tiene que decir qué hará cuando se pueda.
+ *
+ * `:not(.zygma-btn-cargando)`: mientras Livewire carga, el botón también está
+ * `disabled`, pero no está cerrado: conserva su relleno y sólo lleva el reloj.
+ * La especificidad, tres clases, gana al `:hover` y al `:active` de arriba,
+ * que también aplican a un botón deshabilitado. */
+.zygma-btn-primary:disabled:not(.zygma-btn-cargando),
+.zygma-btn-danger:disabled:not(.zygma-btn-cargando) {
+  background-image: none;
+  background-color: var(--ui-panel-alt, #e6e4e1);
+  color: var(--ui-content-muted, #4b4a48);
+  box-shadow: inset 0 0 0 1px var(--ui-line, #c6c4c1);
+}
+
+/* Ocupado: el reloj sólo mientras carga de verdad. Va aquí, sin capa, para
+ * ganar al `disabled:cursor-not-allowed` del componente, que es una
+ * utilidad. */
+.zygma-btn-cargando {
+  cursor: wait;
+}
+
 /* El gesto de subir un píxel es un acuse de recibo, no una celebración, y para
  * quien pide no ver movimiento no es ninguna de las dos cosas. */
 @media (prefers-reduced-motion: reduce) {

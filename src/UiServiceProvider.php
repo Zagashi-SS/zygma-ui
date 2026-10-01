@@ -35,6 +35,8 @@ class UiServiceProvider extends ServiceProvider
         $this->app->singleton('zygma-ui.group-styles', fn (): string => self::asset('css/zygma-group.css'));
         $this->app->singleton('zygma-ui.stat-styles', fn (): string => self::asset('css/zygma-stat.css'));
         $this->app->singleton('zygma-ui.hint-styles', fn (): string => self::asset('css/zygma-hint.css'));
+        $this->app->singleton('zygma-ui.code-styles', fn (): string => self::asset('css/zygma-code.css'));
+        $this->app->singleton('zygma-ui.callout-styles', fn (): string => self::asset('css/zygma-callout.css'));
         $this->app->singleton('zygma-ui.avatar-styles', fn (): string => self::asset('css/zygma-avatar.css'));
         $this->app->singleton('zygma-ui.roster-styles', fn (): string => self::asset('css/zygma-roster.css'));
         $this->app->singleton('zygma-ui.tile-styles', fn (): string => self::asset('css/zygma-tile.css'));

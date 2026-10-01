@@ -1,0 +1,9 @@
+<?php
+
+return [
+    'note' => 'Note',
+    'tip' => 'Tip',
+    'important' => 'Important',
+    'warning' => 'Warning',
+    'caution' => 'Caution',
+];
