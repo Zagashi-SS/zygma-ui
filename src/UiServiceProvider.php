@@ -23,10 +23,16 @@ class UiServiceProvider extends ServiceProvider
         $this->app->singleton('zygma-ui.materials', fn (): string => self::asset('js/zygma-materials.js'));
         $this->app->singleton('zygma-ui.styles', fn (): string => self::asset('css/zygma-pass.css'));
         $this->app->singleton('zygma-ui.scene', fn (): string => self::asset('css/zygma-scene.css'));
+        $this->app->singleton('zygma-ui.exploded-styles', fn (): string => self::asset('css/zygma-exploded.css'));
+        $this->app->singleton('zygma-ui.orbit-styles', fn (): string => self::asset('css/zygma-orbit.css'));
         $this->app->singleton('zygma-ui.select', fn (): string => self::asset('js/zygma-select.js'));
         $this->app->singleton('zygma-ui.select-styles', fn (): string => self::asset('css/zygma-select.css'));
+        $this->app->singleton('zygma-ui.autocomplete', fn (): string => self::asset('js/zygma-autocomplete.js'));
+        $this->app->singleton('zygma-ui.combobox', fn (): string => self::asset('js/zygma-combobox.js'));
+        $this->app->singleton('zygma-ui.color', fn (): string => self::asset('js/zygma-color.js'));
         $this->app->singleton('zygma-ui.fold', fn (): string => self::asset('js/zygma-fold.js'));
         $this->app->singleton('zygma-ui.dialog-styles', fn (): string => self::asset('css/zygma-dialog.css'));
+        $this->app->singleton('zygma-ui.rail-styles', fn (): string => self::asset('css/zygma-rail.css'));
         $this->app->singleton('zygma-ui.nav', fn (): string => self::asset('js/zygma-nav.js'));
         $this->app->singleton('zygma-ui.nav-styles', fn (): string => self::asset('css/zygma-nav.css'));
         $this->app->singleton('zygma-ui.btn-styles', fn (): string => self::asset('css/zygma-btn.css'));
@@ -41,6 +47,9 @@ class UiServiceProvider extends ServiceProvider
         $this->app->singleton('zygma-ui.roster-styles', fn (): string => self::asset('css/zygma-roster.css'));
         $this->app->singleton('zygma-ui.tile-styles', fn (): string => self::asset('css/zygma-tile.css'));
         $this->app->singleton('zygma-ui.panel-styles', fn (): string => self::asset('css/zygma-panel.css'));
+        $this->app->singleton('zygma-ui.empty-styles', fn (): string => self::asset('css/zygma-empty.css'));
+        $this->app->singleton('zygma-ui.sheet-styles', fn (): string => self::asset('css/zygma-sheet.css'));
+        $this->app->singleton('zygma-ui.iso-styles', fn (): string => self::asset('css/zygma-iso.css'));
         $this->app->singleton('zygma-ui.flow', fn (): string => self::asset('js/zygma-flow.js'));
         $this->app->singleton('zygma-ui.flow-styles', fn (): string => self::asset('css/zygma-flow.css'));
         $this->app->singleton('zygma-ui.matrix', fn (): string => self::asset('js/zygma-matrix.js'));

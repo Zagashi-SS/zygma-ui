@@ -15,6 +15,15 @@
     // («28rem», «60vh») lo dejan flotando arriba, separado de los bordes,
     // para una ficha rápida: un perfil, una tarjeta.
     'height' => 'full',
+    // Cabecera baja: azulejo de 32px y 10px arriba y abajo. Para un panel de
+    // consulta o de alta rápida, donde la cabecera solo nombra y lo que importa
+    // es lo de abajo.
+    'compact' => false,
+    // El mismo panel, centrado y flotando como un diálogo: mismo contenido,
+    // mismo cierre y mismas animaciones, para que quien lo usa pueda ofrecer
+    // las dos formas sin mantener dos plantillas. Entra creciendo desde el
+    // centro en vez de deslizarse desde el costado.
+    'modal' => false,
 ])
 
 @php
@@ -34,14 +43,24 @@
         default => '28rem',
     };
 
-    $alCostado = ! ($height === 'auto' || $medida($height));
+    $alCostado = ! $modal && ! ($height === 'auto' || $medida($height));
 
     // Flotando, un margen de 1rem por los cuatro lados: el ancho y el alto se
     // topan contra la pantalla menos ese margen, y el cuerpo se desplaza por
     // dentro cuando no cabe.
-    $caja = $alCostado
-        ? "width: min({$ancho}, 100vw)"
-        : "width: min({$ancho}, 100vw - 2rem); height: {$height}; max-height: calc(100dvh - 2rem)";
+    $caja = match (true) {
+        $modal => "width: min({$ancho}, 100vw - 2rem); max-height: calc(100dvh - 2rem)",
+        $alCostado => "width: min({$ancho}, 100vw)",
+        default => "width: min({$ancho}, 100vw - 2rem); height: {$height}; max-height: calc(100dvh - 2rem)",
+    };
+
+    // De dónde entra y a dónde sale la caja.
+    $fuera = match (true) {
+        $modal => 'translate-y-2 scale-[0.98] opacity-0',
+        $desdeLaIzquierda => '-translate-x-8 opacity-0',
+        default => 'translate-x-8 opacity-0',
+    };
+    $dentro = $modal ? 'translate-y-0 scale-100 opacity-100' : 'translate-x-0 opacity-100';
 @endphp
 
 @if ($open)
@@ -63,18 +82,39 @@
          El diálogo no lo necesita porque sus consumidores lo montan en la raíz
          de su vista; este no puede pedir eso sin dejar de ser un componente que
          se suelta al lado de un campo. --}}
+    {{-- **Cerrar también se anima.** El panel sale con `@if`, así que si el
+         servidor lo quitara de golpe no habría transición de salida: cada
+         cierre pasa por `cerrar()`, que esconde, espera lo que dura la salida
+         —200 ms más un margen: avisar justo a los 200 cortaba el último
+         tramo— y entonces avisa al componente. Quien cierra desde el servidor —al
+         guardar— despacha `zygma-slide-cerrar` con el `name` del panel en vez
+         de apagar `open` directamente. --}}
     <template x-teleport="body"><div
-        x-data="{ visible: false }"
+        x-data="{
+            visible: false,
+            cerrando: false,
+            cerrar() {
+                if (this.cerrando) return;
+                this.cerrando = true;
+                this.visible = false;
+                @if ($dismiss)
+                    const espera = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240;
+                    setTimeout(() => $wire.{{ $dismiss }}(), espera);
+                @endif
+            },
+        }"
         x-init="$nextTick(() => { visible = true; $nextTick(() => ($el.querySelector('[autofocus]') ?? $refs.caja).focus()) })"
-        @if ($dismiss) x-on:keydown.escape.window="$wire.{{ $dismiss }}()" @endif
+        x-on:zygma-slide-cerrar.window="$event.detail?.name === @js($name) && cerrar()"
+        @if ($dismiss) x-on:keydown.escape.window="cerrar()" @endif
         aria-modal="true"
         role="dialog"
         aria-labelledby="{{ $name }}-titulo"
         @class([
             'fixed inset-0 z-50 flex',
-            'justify-start' => $desdeLaIzquierda,
-            'justify-end' => ! $desdeLaIzquierda,
-            'items-start p-4' => ! $alCostado,
+            'items-center justify-center p-4' => $modal,
+            'justify-start' => ! $modal && $desdeLaIzquierda,
+            'justify-end' => ! $modal && ! $desdeLaIzquierda,
+            'items-start p-4' => ! $modal && ! $alCostado,
         ])
     >
         @once
@@ -86,8 +126,11 @@
             x-transition:enter="transition-opacity duration-200 ease-out"
             x-transition:enter-start="opacity-0"
             x-transition:enter-end="opacity-100"
+            x-transition:leave="transition-opacity duration-200 ease-in motion-reduce:transition-none"
+            x-transition:leave-start="opacity-100"
+            x-transition:leave-end="opacity-0"
             class="zygma-dialog-backdrop absolute inset-0"
-            @if ($dismiss) wire:click="{{ $dismiss }}" @endif
+            @if ($dismiss) x-on:click="cerrar()" @endif
             aria-hidden="true"
         ></div>
 
@@ -100,11 +143,17 @@
             tabindex="-1"
             x-show="visible"
             x-transition:enter="transition duration-300 ease-out"
-            x-transition:enter-start="{{ $desdeLaIzquierda ? '-translate-x-8' : 'translate-x-8' }} opacity-0"
-            x-transition:enter-end="translate-x-0 opacity-100"
+            x-transition:enter-start="{{ $fuera }}"
+            x-transition:enter-end="{{ $dentro }}"
+            x-transition:leave="transition duration-200 ease-in motion-reduce:transition-none"
+            x-transition:leave-start="{{ $dentro }}"
+            x-transition:leave-end="{{ $fuera }}"
             style="{{ $caja }}"
             @class([
-                'zygma-dialog-chrome relative flex flex-col overflow-hidden border-line',
+                'zygma-dialog-chrome relative flex overflow-hidden border-line',
+                // Cambiar `width` con el panel abierto lo hace crecer o encoger
+                // en vez de saltar; anclado a un costado, crece hacia el centro.
+                'transition-[width] duration-300 ease-out motion-reduce:transition-none',
                 'shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md focus:outline-none',
                 'dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]',
                 'h-full' => $alCostado,
@@ -113,12 +162,22 @@
                 'rounded-2xl border' => ! $alCostado,
             ])
         >
+            {{-- Con riel, el contenido es una tarjeta apartada del marco: el
+                 riel queda fuera, en el fondo del panel, y no corta la cabecera
+                 ni el pie con una línea de lado a lado. Desde `sm`: en el
+                 celular el riel va en la cabecera y no hay de qué apartarla. --}}
+            <div @class([
+                'flex min-h-0 min-w-0 flex-1 flex-col',
+                'overflow-hidden sm:my-2 sm:rounded-xl sm:border sm:border-line sm:bg-panel' => isset($rail),
+                'sm:mr-2' => isset($rail) && ! $desdeLaIzquierda,
+                'sm:ml-2' => isset($rail) && $desdeLaIzquierda,
+            ])>
             {{-- `items-center`: el título se centra contra el azulejo tenga
                  una línea o dos. Con `items-start` y un padding fijo en el
                  bloque de texto, el centro se iba 5px arriba con una línea y
                  5 abajo con dos. --}}
-            <div class="flex shrink-0 items-center gap-3 px-5 pt-3.5">
-                <x-zygma-tile :tone="$tone" size="md">
+            <div @class(['flex shrink-0 items-center gap-3 px-5', 'py-2.5' => $compact, 'pt-3.5' => ! $compact])>
+                <x-zygma-tile :tone="$tone" :size="$compact ? 'sm' : 'md'">
                     @isset($icon){{ $icon }}@endisset
                 </x-zygma-tile>
 
@@ -128,10 +187,22 @@
                     </h2>
                 </div>
 
+                {{-- En el celular el panel ya ocupa la pantalla, y la columna
+                     del riel le quitaba 52 de 390 px al formulario: ahí sus
+                     acciones van en fila junto a la equis. --}}
+                {{-- ponytail: el slot se pinta dos veces y CSS esconde una
+                     copia; un `id` o un `x-ref` dentro del riel saldría
+                     repetido. Si alguno lo necesita, mover un solo nodo con JS. --}}
+                @isset($rail)
+                    <div class="flex shrink-0 items-center gap-1 sm:hidden">
+                        {{ $rail }}
+                    </div>
+                @endisset
+
                 @if ($dismiss)
                     <button
                         type="button"
-                        wire:click="{{ $dismiss }}"
+                        x-on:click="cerrar()"
                         aria-label="Cerrar"
                         {{-- Centrado con el título, como el azulejo: la
                              cabecera se lee como una sola línea. --}}
@@ -156,6 +227,24 @@
                 <div class="flex shrink-0 items-center justify-end gap-2 border-t border-line bg-panel-alt/40 px-5 py-2">
                     {{ $footer }}
                 </div>
+            @endisset
+            </div>
+
+            {{-- El riel: acciones sobre el propio panel —ampliarlo, abrir la
+                 página— en una columna al costado, centradas en el alto. Van
+                 aquí y no en el pie porque no son del formulario sino de cómo
+                 se mira, y el pie queda para guardar. Crecen hacia arriba y
+                 abajo desde el centro conforme se agregan.
+
+                 Del lado que mira al centro de la pantalla: en un panel a la
+                 derecha, su borde izquierdo, junto a lo que se estaba viendo. --}}
+            @isset($rail)
+                <aside @class([
+                    'flex w-11 shrink-0 flex-col items-center justify-center gap-1 max-sm:hidden',
+                    'order-first' => ! $desdeLaIzquierda,
+                ])>
+                    {{ $rail }}
+                </aside>
             @endisset
         </div>
     </div></template>

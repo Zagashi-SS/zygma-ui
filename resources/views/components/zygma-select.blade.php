@@ -5,14 +5,26 @@
     'options' => [],
     'multiple' => false,
     'searchable' => false,
+    // El método del componente de Livewire que busca: recibe el término y
+    // devuelve las opciones que casan, con la forma de `options`. Con él,
+    // `options` solo trae lo elegido, para ponerle nombre antes de buscar.
+    'searchUsing' => null,
     'searchPlaceholder' => null,
     'emptyText' => null,
     'id' => null,
     'required' => false,
+    // Visible pero sin abrir: el campo está en su sitio aunque todavía no haya
+    // de qué elegir —el producto antes que el banco—, y la pantalla no se
+    // reacomoda al habilitarlo.
+    'disabled' => false,
+    // `sm` mide 32 px con radio de 8 y los iconos de trazo fino: el alto de
+    // los controles de una tabla. `xs`, 28 px con radio de 6 y texto de 13:
+    // el de la piel densa (DUI-15). Sin él, los 36 px de un formulario.
+    'size' => 'md',
 ])
 
 @php
-    $uid = $id ?? 'zygma-select-'.Str::random(6);
+    $searchable = $searchable || $searchUsing;
 
     // Las opciones se aplanan aquí, en PHP, y no en el navegador: la lista
     // plana es la que recorre el teclado, y calcularla una vez evita que cada
@@ -36,12 +48,29 @@
         ?? $attributes->get('wire:model.blur')
         ?? $attributes->get('wire:model');
 
+    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
+    // el morph de Livewire tomara el campo por otro y lo reemplazara, y con
+    // `.live` se perdía el foco a media escritura.
+    $uid = $id ?? 'zygma-select-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
+
     // `$errors` lo comparte un middleware del grupo `web`, y un paquete no
     // puede dar por hecho que está dentro de él: una plantilla de correo, un
     // PDF o una prueba renderizan sin sesión. Se asigna aquí para que tanto
     // esta comprobación como el `@error` de abajo tengan siempre una bolsa.
     $errors ??= new \Illuminate\Support\ViewErrorBag;
     $conError = $campoDelModelo && $errors->has($campoDelModelo);
+
+    $chico = in_array($size, ['sm', 'xs'], true);
+    $caja = match ($size) {
+        'xs' => 'h-7 rounded-md px-2 text-[13px]',
+        'sm' => 'h-8 rounded-lg px-2.5 text-sm',
+        default => 'h-9 rounded-md px-3 text-sm',
+    };
+    $icono = $chico ? 'size-3.5' : 'size-4';
+    // El SVG del `icon` de una opción trae su propio tamaño del servidor; el
+    // del disparador lo baja con el campo.
+    $iconoDeOpcion = $chico ? '[&>svg]:size-3.5' : '[&>svg]:size-4';
+    $trazo = $chico ? '1.5' : '2';
 @endphp
 
 {{--
@@ -55,7 +84,8 @@
     sus clases por CSS. La última funcionaba a medias y se rompía con cada
     actualización del paquete.
 
-    Se enlaza como cualquier campo, con `wire:model`, gracias a `x-modelable`.
+    Se enlaza como cualquier campo, con `wire:model` o con `x-model` fuera de
+    Livewire, gracias a `x-modelable`.
 
     `options` acepta una lista plana o agrupada:
 
@@ -67,7 +97,17 @@
     <script>{!! app('zygma-ui.select') !!}</script>
 @endonce
 
-<div wire:ignore.self class="w-full">
+{{-- La hoja del dibujo del vacío va aquí y no con el dibujo, que vive en el
+     panel: lo que va dentro de un x-teleport no debe traer su propio estilo. --}}
+@if ($searchable)
+    @once('zygma-ui.empty-styles')
+        <style>{!! app('zygma-ui.empty-styles') !!}</style>
+    @endonce
+@endif
+
+{{-- El `class` va a la raíz, y un ancho en él gana al de siempre, como en
+     el campo: es lo que coloca el desplegable en una barra. --}}
+<div wire:ignore.self {{ $attributes->only('class')->class(['w-full' => ! preg_match('/(^|\s)!?w-/', (string) $attributes->get('class'))]) }}>
     @if ($label)
         <label for="{{ $uid }}-btn" class="mb-1 block text-sm font-medium text-content">
             {{ $label }}
@@ -87,20 +127,29 @@
         x-data="zygmaSelect({
             multiple: @js($multiple),
             searchable: @js($searchable),
-            options: @js($flat),
+            searchUsing: @js($searchUsing),
             chosenLabel: @js(__('zygma-ui::select.chosen_count')),
         })"
         x-modelable="model"
-        {{ $attributes->only(['wire:model', 'wire:model.live', 'wire:model.blur']) }}
+        {{ $attributes->only(['wire:model', 'wire:model.live', 'wire:model.blur', 'x-model']) }}
         @class(['relative', 'zygma-select-invalid' => $conError])
-        @keydown.escape.stop="close()"
-        @click.outside="close()"
+        @keydown.escape="escape($event)"
+        @click.outside="if (! $refs.panel?.contains($event.target)) close()"
     >
+        {{-- El catálogo, fuera del `x-data` para que cambiarlo no reinicie el
+             componente (DUI-18). `@json` escapa `<`, así que un rótulo no
+             puede cerrar la etiqueta. --}}
+        <script type="application/json" data-zygma-select-options>@json($flat)</script>
+
         {{-- El campo cerrado. Alto fijo: los elegidos se desplazan dentro en
-             vez de estirarlo, que era lo que parecía un parpadeo. --}}
+             vez de estirarlo, que era lo que parecía un parpadeo.
+             Deshabilitado es un `button` nativo deshabilitado: sin clic y sin
+             foco, así que tampoco lo abren las flechas ni Enter. --}}
         <button
             type="button"
             id="{{ $uid }}-btn"
+            @disabled($disabled)
+            x-ref="disparador"
             role="combobox"
             aria-haspopup="listbox"
             :aria-expanded="open"
@@ -109,7 +158,7 @@
             @keydown.down.prevent="open ? move(1) : openPanel()"
             @keydown.up.prevent="open ? move(-1) : openPanel()"
             @keydown.enter.prevent="open ? choose(active) : openPanel()"
-            class="zygma-select-field flex h-9 w-full cursor-pointer items-center gap-2 overflow-hidden rounded-md border border-content-subtle bg-transparent px-3 text-start text-sm text-content transition-colors hover:border-content-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 dark:focus-visible:ring-primary-500"
+            class="zygma-select-field flex {{ $caja }} w-full cursor-pointer items-center gap-2 overflow-hidden border border-content-subtle bg-transparent text-start text-content transition-colors hover:border-content-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-content-subtle dark:focus-visible:ring-primary-500"
         >
             <span class="min-w-0 flex-1 truncate" x-show="!count" x-cloak>
                 <span class="text-content-muted">{{ $placeholder ?? __('zygma-ui::select.placeholder') }}</span>
@@ -124,9 +173,16 @@
                     x-show="multiple"
                     x-text="count"
                 ></span>
+                {{-- El icono de la opción, SVG ya resuelto en el servidor
+                     porque `@svg()` no existe en el navegador. Va con
+                     `x-html`: es HTML de confianza, de un catálogo propio y
+                     nunca de lo tecleado. --}}
+                <template x-if="!multiple && chosenOption && chosenOption.icon">
+                    <span class="flex size-5 shrink-0 items-center justify-center text-content-muted {{ $iconoDeOpcion }}" aria-hidden="true" x-html="chosenOption.icon"></span>
+                </template>
                 <template x-if="!multiple && chosenOption && (chosenOption.image || chosenOption.color)">
                     <span class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded text-[0.625rem] font-bold leading-none text-white"
-                          :style="chosenOption.image ? '' : 'background-color: ' + chosenOption.color">
+                          :style="chosenOption.image ? {} : { backgroundColor: chosenOption.color }">
                         <template x-if="chosenOption.image">
                             <img :src="chosenOption.image" alt="" class="size-full object-cover">
                         </template>
@@ -141,7 +197,11 @@
 
             <span class="flex shrink-0 items-center gap-1">
                 {{-- Los iconos van incrustados y no por `@svg`: el paquete no
-                     obliga a instalar un set de iconos para pintar una equis. --}}
+                     obliga a instalar un set de iconos para pintar una equis.
+                     Un campo obligatorio no la lleva: vaciarlo solo deja el
+                     campo en un estado que el formulario va a rechazar. Uno
+                     deshabilitado tampoco: no se cambia, tampoco a nada. --}}
+                @unless ($required || $disabled)
                 <span
                     x-show="count"
                     x-cloak
@@ -152,30 +212,51 @@
                     @keydown.enter.stop.prevent="clear()"
                     class="cursor-pointer rounded p-0.5 text-content-muted transition-colors hover:text-danger"
                 >
-                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+                    <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $trazo }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                 </span>
-                <svg class="size-4 shrink-0 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+                @endunless
+                <svg class="{{ $icono }} shrink-0 text-content-muted" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="{{ $trazo }}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
             </span>
         </button>
 
         {{-- El panel. Lleva el mismo tinte que un menú de secciones, y la
              opción elegida el mismo degradado que marca lo activo en la
              navegación: estar dentro de una opción se señala igual en todo el
-             sistema. --}}
+             sistema.
+
+             Se teletransporta al `body` y se ancla al disparador con
+             `x-anchor`: dentro de una card con `overflow-hidden` —la de una
+             tabla— un panel absoluto salía cortado. Mide lo que el disparador,
+             que se lee al abrir. La referencia es un objeto nuevo en cada
+             apertura: `x-anchor` solo recalcula cuando cambia, y con el
+             disparador de siempre se quedaba con la posición de la carga. El clic fuera de arriba lo excluye a mano,
+             porque `.outside` de Alpine ya no lo encuentra dentro. Por lo
+             mismo, el Escape del buscador no sube a la raíz: el panel lo oye
+             por su cuenta. --}}
+        <template x-teleport="body">
         <div
+            x-ref="panel"
+            @keydown.escape="escape($event)"
             x-show="open"
             x-cloak
             x-transition:enter="transition ease-out duration-150"
             x-transition:enter-start="opacity-0 -translate-y-1"
             x-transition:enter-end="opacity-100 translate-y-0"
-            class="zygma-select-panel absolute z-50 mt-1.5 w-full overflow-hidden rounded-lg border border-line shadow-lg"
+            x-anchor.fixed.bottom-start.offset.6="open && { getBoundingClientRect: () => $refs.disparador.getBoundingClientRect(), contextElement: $refs.disparador }"
+            {{-- Objeto y no `open && {…}`: con `false`, Alpine escribe
+                 `style="false"` y borra el `display: none` de `x-show` si
+                 corre después de él. Aquí hoy corre antes, por el orden de
+                 las directivas; en el autocompletado no, y el panel se
+                 quedaba abierto. --}}
+            x-bind:style="{ width: open ? $refs.disparador.offsetWidth + 'px' : null }"
+            class="zygma-select-panel zygma-dialog-chrome z-50 overflow-hidden rounded-lg border border-line backdrop-blur-md shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]"
         >
             @if ($searchable)
                 <div class="border-b border-line p-2">
                     <input
                         type="text"
                         x-ref="search"
-                        x-model="search"
+                        {{ $searchUsing ? 'x-model.debounce.250ms' : 'x-model' }}="search"
                         @keydown.down.prevent="move(1)"
                         @keydown.up.prevent="move(-1)"
                         @keydown.enter.prevent="choose(active)"
@@ -183,7 +264,7 @@
                         aria-label="{{ $searchPlaceholder ?? __('zygma-ui::select.search') }}"
                         autocomplete="off"
                         spellcheck="false"
-                        class="w-full rounded border border-line bg-panel-alt/60 px-2.5 py-1.5 text-sm text-content placeholder:text-content-muted focus:border-primary-600 focus:outline-none dark:focus:border-primary-500"
+                        class="w-full rounded border border-line bg-panel-alt/60 px-2.5 py-1.5 text-base sm:text-sm text-content placeholder:text-content-muted focus:border-primary-600 focus:outline-none dark:focus:border-primary-500"
                     />
                 </div>
             @endif
@@ -192,7 +273,9 @@
                 id="{{ $uid }}-list"
                 role="listbox"
                 :aria-multiselectable="multiple"
-                class="max-h-64 overflow-y-auto overscroll-contain"
+                :aria-busy="loading"
+                class="max-h-64 overflow-y-auto overscroll-contain transition-opacity"
+                :class="loading && visible.length && 'opacity-60'"
             >
                 <template x-for="(item, i) in visible" :key="item.value">
                     <li>
@@ -229,12 +312,15 @@
                                 <svg x-show="isChosen(item.value)" x-cloak class="size-2.5 text-white dark:text-content-invert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
                             </span>
 
-                            {{-- El retrato de la opción, cuando la trae. Se
-                                 reconoce el banco por su cuadrado antes de leer
-                                 el nombre. --}}
+                            {{-- El icono, y después el retrato de la opción,
+                                 cuando los trae. Se reconoce el banco por su
+                                 cuadrado antes de leer el nombre. --}}
+                            <template x-if="item.icon">
+                                <span class="flex size-5 shrink-0 items-center justify-center text-content-muted [&>svg]:size-4" aria-hidden="true" x-html="item.icon"></span>
+                            </template>
                             <template x-if="item.image || item.color">
                                 <span class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded text-[0.625rem] font-bold leading-none text-white"
-                                      :style="item.image ? '' : 'background-color: ' + item.color">
+                                      :style="item.image ? {} : { backgroundColor: item.color }">
                                     <template x-if="item.image">
                                         <img :src="item.image" alt="" class="size-full object-cover">
                                     </template>
@@ -250,10 +336,47 @@
                 </template>
 
                 <li x-show="!visible.length" x-cloak class="px-3 py-6 text-center text-sm text-content-muted">
-                    {{ $emptyText ?? __('zygma-ui::select.empty') }}
+                    <span x-show="loading">{{ __('zygma-ui::select.loading') }}</span>
+
+                    {{-- Con buscador, el vacío es el de una tabla en chico:
+                         el visor —cuatro esquinas que se cierran al
+                         aparecer, de la marca si lo vació lo escrito—, el
+                         dibujo plano, el título y el término en una pill. --}}
+                    @if ($searchable)
+                        <div
+                            x-show="waiting || (!loading && search.trim())"
+                            class="zygma-empty-visor mx-auto flex max-w-64 flex-col items-center gap-2.5 px-5 py-4 [--zygma-empty-esquina:0.875rem]"
+                            :class="!waiting && 'zygma-empty-visor-filtro'"
+                        >
+                            @foreach (['tl', 'tr', 'bl', 'br'] as $esquina)
+                                <span class="zygma-empty-esquina zygma-empty-esquina-{{ $esquina }}" aria-hidden="true"></span>
+                            @endforeach
+
+                            <x-zygma-empty drawing="days" cause="nothing" size="sm" x-show="waiting" />
+                            <x-zygma-empty drawing="days" cause="filter" size="sm" x-show="!waiting" />
+
+                            <div class="flex flex-col items-center gap-1.5">
+                                <p class="flex items-center gap-1.5 font-semibold text-content">
+                                    <svg class="size-3.5 shrink-0 text-content-subtle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>
+                                        <path x-show="!waiting" d="m13.5 8.5-5 5"/><path x-show="!waiting" d="m8.5 8.5 5 5"/>
+                                    </svg>
+                                    <span x-show="waiting">{{ __('zygma-ui::select.type_to_search') }}</span>
+                                    <span x-show="!waiting">{{ __('zygma-ui::select.no_results_for') }}</span>
+                                </p>
+
+                                {{-- Lo que se intentó buscar, justo debajo: «Sin
+                                     resultados para» y el término se leen juntos. --}}
+                                <x-zygma-badge x-show="!waiting"><span class="max-w-48 truncate" x-text="search.trim()"></span></x-zygma-badge>
+                            </div>
+                        </div>
+                    @endif
+
+                    <span x-show="!loading && !waiting && !search.trim()">{{ $emptyText ?? __('zygma-ui::select.empty') }}</span>
                 </li>
             </ul>
         </div>
+        </template>
 
         {{-- Lo elegido, a la vista y desmontable sin abrir el panel. Con
              selección múltiple, tener que abrir el desplegable para quitar

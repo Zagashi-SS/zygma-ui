@@ -2,7 +2,7 @@
     Distintivo de tono: un icono centrado en una caja teñida por lo que
     significa. Cuatro tonos con icono incrustado, o el SVG que llegue por el
     slot. `halo` y `pulse` subrayan; `light` mueve el origen del tinte;
-    `effect` le da movimiento por dentro.
+    `effect` le da movimiento por dentro; `round` lo vuelve una medalla.
 
     El color sale de `currentColor`: el componente pone la clase de texto y
     la hoja deriva borde, tinte y halo. Contrato y trampas en la skill
@@ -13,7 +13,12 @@
     'size' => 'md',
     'halo' => false,
     'pulse' => false,
-    'light' => 'top-left',
+    // Sin `light`, la esquina superior izquierda; redondo, arriba al centro:
+    // un círculo no tiene esquina y la luz de la esquina se leía torcida.
+    'light' => null,
+    // Redondo: un círculo con un segundo aro fino por dentro, como una
+    // medalla. Para la cabecera de una sección o junto a un título.
+    'round' => false,
     // beam, comet o lava: se excluyen entre sí, porque los tres pintan el
     // fondo. Con `prefers-reduced-motion` se quedan quietos.
     'effect' => null,
@@ -37,10 +42,16 @@
     };
 
     $caja = match ($size) {
-        'sm' => 'zygma-tile-sm size-8 rounded-lg',
-        'lg' => 'zygma-tile-lg size-14 rounded-2xl',
-        default => 'zygma-tile-md size-9 rounded-xl',
-    };
+        'sm' => 'zygma-tile-sm size-8',
+        'lg' => 'zygma-tile-lg size-14',
+        default => 'zygma-tile-md size-9',
+    }.' '.($round ? 'zygma-tile-round rounded-full' : match ($size) {
+        'sm' => 'rounded-lg',
+        'lg' => 'rounded-2xl',
+        default => 'rounded-xl',
+    });
+
+    $light ??= $round ? 'top' : 'top-left';
 
     // De dónde sale la luz, en porcentaje de la caja. Sólo se escriben las
     // variables cuando no es la esquina superior izquierda, que ya la pone la

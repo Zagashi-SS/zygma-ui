@@ -232,7 +232,10 @@
 .zygma-pildoras .zygma-segmento[aria-current] {
     border-color: var(--ui-primary-500, #c44000);
     background-color: color-mix(in srgb, var(--ui-primary-500, #c44000) 10%, transparent);
-    color: var(--ui-primary-500, #c44000);
+    /* La marca, un cuarto hacia el color del texto: sobre su propio tinte, el
+       naranja puro daba 4.4:1 en claro (DUI-2). Hacia --ui-content oscurece en
+       claro y aclara en oscuro, así que sube en los dos temas. */
+    color: color-mix(in oklab, var(--ui-primary-500, #c44000) 75%, var(--ui-content, #1c1b1a));
     box-shadow: none;
 }
 

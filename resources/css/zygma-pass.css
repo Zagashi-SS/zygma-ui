@@ -64,6 +64,11 @@
   background:linear-gradient(160deg,oklch(from var(--zygma-color) min(calc(l + .08),.92) c calc(h + 12)) 0%,var(--zygma-color) 45%,oklch(from var(--zygma-color) max(calc(l - .1),.2) c calc(h - 8)) 100%)}
 .zygma-mat-paper .zygma-face::after{opacity:.28}
 
+/* linen — lino (lanyard): el color de la marca con su trama, dos series de
+   hilos finos cruzados, y el grano más suave; sin imágenes (DUI-3) */
+.zygma-mat-linen .zygma-face{background:repeating-linear-gradient(0deg,rgb(255 255 255/.045) 0 .3cqw,transparent .3cqw .85cqw),repeating-linear-gradient(90deg,rgb(0 0 0/.07) 0 .3cqw,transparent .3cqw .85cqw),linear-gradient(170deg,color-mix(in oklch,var(--zygma-color) 86%,white) 0%,var(--zygma-color) 55%,color-mix(in oklch,var(--zygma-color) 84%,black) 100%)}
+.zygma-mat-linen .zygma-face::after{opacity:.1}
+
 /* noir — vidrio ahumado sobre un halo de neón: el matiz de la marca girado
    hacia su vecino frío y con el croma arriba, más un segundo halo cálido
    pequeño para dar profundidad */

@@ -22,9 +22,11 @@
     );
 }
 
-/* El panel desplegado: el mismo tinte que un menú de secciones, sobre el
-   color de panel del tema. */
-.zygma-select-panel {
+/* El panel desplegado lleva el cristal de x-zygma-dialog cuando la aplicación
+   importa zygma-dialog.css (DUI-51). Esto es su respaldo —el tinte de un menú
+   de secciones sobre el color de panel— y va sin especificidad, para que el
+   cristal gane aunque esta hoja llegue después en la página. */
+:where(.zygma-select-panel) {
     background:
         linear-gradient(
             160deg,

@@ -12,9 +12,9 @@ use Illuminate\Support\HtmlString;
  * `<x-zygma-flow>` se comprueba por dos cosas que no se ven leyéndolo.
  *
  * La primera es el icono: es el único punto donde el componente acepta marcado
- * de quien lo usa, y el contrato —un `Htmlable` o el SVG en texto, sin
- * escapar— se rompe en silencio, porque un icono escapado sale como texto
- * plano dentro de una caja que por lo demás está bien.
+ * de quien lo usa, y el contrato —un `Htmlable` pasa sin escapar, un texto se
+ * escapa (DUI-2)— se rompe en silencio, porque un icono escapado sale como
+ * texto plano dentro de una caja que por lo demás está bien.
  *
  * La segunda es el orden de los scripts. Este componente empaqueta dagre, y el
  * cerebro lo usa en cuanto Alpine arranca: si alguien invierte las dos líneas
@@ -103,11 +103,17 @@ class FlowTest extends TestCase
         $this->assertStringNotContainsString('&lt;svg data-mio', $html);
     }
 
-    public function test_acepta_el_icono_como_texto(): void
+    /**
+     * Un icono en texto se escapa, como `{{ }}`: si pasara tal cual, un texto
+     * del usuario usado como icono sería un XSS (DUI-2). El marcado en texto
+     * se pide con `new HtmlString(...)`.
+     */
+    public function test_un_icono_en_texto_se_escapa(): void
     {
-        $html = $this->render($this->flujo(icono: "'<svg data-texto=\"1\"></svg>'"));
+        $html = $this->marcado($this->flujo(icono: "'<img src=x onerror=alert(1)>'"));
 
-        $this->assertStringContainsString('<svg data-texto="1"></svg>', $html);
+        $this->assertStringNotContainsString('<img src=x', $html);
+        $this->assertStringContainsString('&lt;img src=x onerror=alert(1)&gt;', $html);
     }
 
     /**

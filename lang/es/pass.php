@@ -5,6 +5,7 @@ return [
     'role' => 'Cargo',
     'status' => 'Estado',
     'since' => 'Desde',
+    'member_since' => 'Miembro desde :year',
     'tier' => 'Nivel',
     'seat' => 'Asiento',
     'member_no' => 'N.º de miembro',
@@ -16,5 +17,6 @@ return [
         'aurora' => 'Pase',
         'ledger' => 'Pase de miembro',
         'forge' => 'Ficha',
+        'club' => 'Socio',
     ],
 ];

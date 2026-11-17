@@ -19,7 +19,7 @@
 
     Alpine.data(
       "zygmaFold",
-      ({ options = [], searchable = true, placeholder = "", multiple = false, chosenLabel = ":count" }) => ({
+      ({ options = [], searchable = true, searchUsing = null, placeholder = "", multiple = false, chosenLabel = ":count" }) => ({
         open: false,
         search: "",
         active: 0,
@@ -27,6 +27,50 @@
         options,
         searchable,
         multiple,
+
+        // Con `searchUsing` las opciones las da el servidor (DUI-6), como en
+        // el select: `results` es la última respuesta y `picked` recuerda las
+        // que se eligieron de respuestas anteriores, para seguir poniéndoles
+        // nombre. El pliegue vive en `wire:ignore`, así que nada de esto lo
+        // pisa un render de Livewire.
+        results: [],
+        picked: {},
+        loading: false,
+        turn: 0,
+
+        init() {
+          if (searchUsing) {
+            this.$watch("search", (term) => this.open && this.fetch(term));
+          }
+        },
+
+        /**
+         * Pide al componente de Livewire las opciones que casan con `term`.
+         * Solo vale la última respuesta: una lenta que llega después de otra
+         * más nueva no pisa la lista.
+         */
+        async fetch(term) {
+          const turn = ++this.turn;
+          this.loading = true;
+
+          try {
+            const found = await this.$wire.$call(searchUsing, term.trim());
+            if (turn !== this.turn) return;
+            this.results = Array.isArray(found) ? found : [];
+            this.active = 0;
+          } finally {
+            if (turn === this.turn) this.loading = false;
+          }
+        },
+
+        /** «Escribe para buscar»: el servidor no da nada sin un término. */
+        get waiting() {
+          return Boolean(searchUsing) && !this.loading && !this.search.trim() && !this.results.length;
+        },
+
+        optionOf(value) {
+          return this.options.find((o) => o.value === value) ?? this.picked[value] ?? null;
+        },
 
         /**
          * Lo elegido, o `null`. Con `multiple`, la lista de lo elegido.
@@ -60,13 +104,13 @@
          */
         get summary() {
           if (! this.multiple) {
-            const option = this.options.find((o) => o.value === this.chosen);
+            const option = this.optionOf(this.chosen);
             return option ? option.label : placeholder;
           }
 
           if (this.count === 0) return placeholder;
           if (this.count === 1) {
-            const option = this.options.find((o) => o.value === this.chosen[0]);
+            const option = this.optionOf(this.chosen[0]);
             return option ? option.label : this.chosen[0];
           }
 
@@ -74,6 +118,10 @@
         },
 
         get visible() {
+          // El servidor ya filtró: volver a filtrar aquí escondería lo que
+          // casó por algo que no se ve.
+          if (searchUsing) return this.results;
+
           const q = this.search.trim().toLowerCase();
           if (!q) return this.options;
           return this.options.filter((o) => o.label.toLowerCase().includes(q));
@@ -89,6 +137,7 @@
 
         openPanel() {
           this.open = true;
+          if (searchUsing) this.fetch(this.search);
 
           // Arranca en la fila elegida y no en la primera: con la lista
           // recortada a cinco de trescientas, empezar arriba obliga a bajar
@@ -141,6 +190,7 @@
           if (!item) return;
 
           this.active = index;
+          if (searchUsing) this.picked[item.value] = item;
 
           if (! this.multiple) {
             this.model = item.value;

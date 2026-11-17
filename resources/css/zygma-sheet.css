@@ -1,0 +1,115 @@
+/*
+ * La ilustración de cabecera de una importación: <x-zygma-sheet>.
+ *
+ * Como en x-zygma-empty, las perillas salen de --ui-relief (1 en claro, 0 en
+ * oscuro): en claro la tinta pesa más y la sombra de las caras va hacia el
+ * texto; en oscuro, hacia el lienzo, para que la luz venga de arriba en los
+ * dos. El acento, --zygma-sheet-acento, lo pone la prop `color`.
+ *
+ * Contrato: --ui-relief, --ui-primary-500, --ui-panel, --ui-panel-alt,
+ * --ui-canvas, --ui-content, --ui-content-muted, --ui-content-subtle.
+ */
+
+.zygma-sheet {
+  --zygma-sheet-luz: calc(var(--ui-relief, 0) * 100%);
+  --zygma-sheet-k: calc(1 + 0.45 * var(--ui-relief, 0));
+  --zygma-sheet-tinta: color-mix(
+    in oklab,
+    var(--ui-content-muted) var(--zygma-sheet-luz),
+    var(--ui-content-subtle)
+  );
+  --zygma-sheet-arista: color-mix(
+    in oklab,
+    var(--ui-content-subtle) 60%,
+    var(--ui-panel)
+  );
+  --zygma-sheet-sombra: color-mix(
+    in oklab,
+    var(--ui-content) var(--zygma-sheet-luz),
+    var(--ui-canvas)
+  );
+  /* La hoja, un poco más oscura que la ficha en claro y al revés en oscuro:
+     así la ficha nueva se despega de lo que tiene debajo en los dos temas. */
+  --zygma-sheet-hoja: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ui-panel-alt) 45%, var(--ui-panel))
+      var(--zygma-sheet-luz),
+    color-mix(in oklab, var(--ui-content-subtle) 12%, var(--ui-panel))
+  );
+  --zygma-sheet-ficha: color-mix(
+    in oklab,
+    var(--ui-panel) var(--zygma-sheet-luz),
+    color-mix(in oklab, var(--ui-content-subtle) 22%, var(--ui-panel))
+  );
+}
+
+/* Un solo grosor de línea, el mismo a cualquier tamaño. */
+.zygma-sheet svg :is(polygon, path) {
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Las caras de un prisma salen de un solo color: arriba tal cual y los lados
+   mezclados hacia la sombra. */
+.zygma-sheet-iso polygon {
+  stroke: var(--zygma-sheet-arista);
+}
+.zygma-sheet-t {
+  fill: var(--b);
+}
+.zygma-sheet-r {
+  fill: color-mix(in oklab, var(--b), var(--zygma-sheet-sombra) 16%);
+}
+.zygma-sheet-l {
+  fill: color-mix(in oklab, var(--b), var(--zygma-sheet-sombra) 30%);
+}
+
+.zygma-sheet-reja {
+  fill: none;
+  stroke: var(--zygma-sheet-arista);
+  stroke-opacity: 0.6;
+}
+
+/* La ficha nueva: aparece sobre la fila, se alza, cruza y se posa en la pila. */
+.zygma-sheet-vuela {
+  animation: zygma-sheet-vuela 5s infinite;
+}
+
+@keyframes zygma-sheet-vuela {
+  0% {
+    transform: var(--de);
+    opacity: 0;
+    animation-timing-function: ease-out;
+  }
+  8% {
+    transform: var(--de);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  24% {
+    transform: var(--alza);
+    animation-timing-function: cubic-bezier(0.45, 0, 0.25, 1);
+  }
+  56% {
+    transform: var(--sobre);
+    animation-timing-function: cubic-bezier(0.3, 0, 0.1, 1);
+  }
+  68%,
+  90% {
+    transform: translate(0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+}
+
+/* Quieto, a mitad del viaje: es el fotograma que dice qué pasa. */
+@media (prefers-reduced-motion: reduce) {
+  .zygma-sheet-vuela {
+    animation: none;
+    transform: var(--quieto);
+  }
+}

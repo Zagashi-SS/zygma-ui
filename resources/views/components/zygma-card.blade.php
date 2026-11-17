@@ -38,6 +38,8 @@
 
 @php
     $brand = $bank;
+    // Un color que trae CSS de más vuelve al de siempre (DUI-2).
+    $color = \Zygma\Ui\Support\Color::css($color) ?? '#1e293b';
     $light = ($tone ?? (\Zygma\Ui\Support\Color::wantsLightText((string) $color) ? 'light' : 'dark')) === 'light';
 
     $portrait = $orientation === 'portrait';
@@ -54,13 +56,13 @@
         : 'linear-gradient(to top, rgb(255 255 255 / 0.22), transparent 55%)';
     $gid = 'zygma-chip-'.uniqid();
 
-    $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir'], true) ? $finish : null;
+    $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $finish : null;
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
 @endphp
 
 <div {{ $attributes->merge(['class' => '@container w-full']) }}>
     <div
-        class="{{ $material ? "zygma-mat-{$material} " : '' }}{{ $light ? 'zygma-light text-white' : 'zygma-dark text-[#1c1b1a]' }} relative isolate w-full select-none overflow-hidden"
+        class="{{ $material ? "zygma-mat-{$material} " : '' }}{{ $light ? 'zygma-light text-white' : 'zygma-dark text-[#1c1b1a]' }} zygma-body relative isolate w-full select-none overflow-hidden"
         style="
             --zygma-color: {{ $color }};
             aspect-ratio: {{ $ratio }};

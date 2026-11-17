@@ -4,12 +4,32 @@
     'href' => null,
     'type' => 'submit',
     'size' => 'sm',
+    // Radio completo, para los botones sueltos de una barra delgada (DUI-14).
+    'pill' => false,
 ])
 
 @php
     $tag = $href ? 'a' : 'button';
 
-    $alto = $size === 'md' ? 'h-[38px] rounded-lg px-4' : 'h-8 rounded-md px-3';
+    // `sm` lleva el radio y el relleno de los controles de una tabla
+    // (LDT-58) y de los campos `sm`: en una misma barra, un botón de radio 6
+    // junto a un select de radio 8 se notaba. `xs` es el de la piel densa y
+    // de los campos `xs` (DUI-15).
+    $alto = match ($size) {
+        'md' => 'h-[38px] rounded-lg px-4 text-sm',
+        'xs' => 'h-7 rounded-md px-2 text-[13px]',
+        default => 'h-8 rounded-lg px-2.5 text-sm',
+    };
+
+    // La píldora conserva el alto, para casar en la misma barra, y gana un
+    // punto de relleno: el radio completo se come las esquinas.
+    if ($pill) {
+        $alto = match ($size) {
+            'md' => 'h-[38px] rounded-full px-5 text-sm',
+            'xs' => 'h-7 rounded-full px-3 text-[13px]',
+            default => 'h-8 rounded-full px-3.5 text-sm',
+        };
+    }
 
     // Apagado hay dos cosas distintas, y no se deciden por tener `target`:
     //   - cerrado por una condición («no se puede»): cursor prohibido y, en
@@ -25,7 +45,7 @@
     // `zygma-btn` es el gancho de la hoja, no un estilo: desde ahí se le da
     // tamaño a un icono de slot que venga sin él. El fantasma no tiene clase de
     // variante, así que sin una base común se quedaría fuera.
-    $base = 'zygma-btn group relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 text-sm '
+    $base = 'zygma-btn group relative inline-flex shrink-0 cursor-pointer items-center gap-1.5 '
         .'transition-[transform,box-shadow,background-color] duration-150 ease-out '
         .'focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 '
         .'disabled:cursor-not-allowed';
@@ -38,6 +58,11 @@
         'primary' => 'zygma-btn-primary font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
         'danger' => 'zygma-btn-danger font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
         'ghost' => 'font-medium text-content-muted hover:bg-panel-alt hover:text-content disabled:opacity-60 disabled:hover:bg-transparent',
+        // La acción que acompaña a la principal en un pie —Cancelar, Guardar
+        // y agregar otro— con cara de botón: el cristal de x-zygma-dialog y un
+        // borde, para que junto al primario no se lea como texto suelto
+        // (DUI-52). Sin zygma-dialog.css importada queda en `bg-panel`.
+        'secondary' => 'zygma-dialog-chrome border border-line bg-panel font-medium text-content hover:-translate-y-px hover:border-content-subtle active:translate-y-0 disabled:translate-y-0 disabled:opacity-60 disabled:hover:border-line',
     ];
 
     $girando = 'width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
@@ -56,9 +81,9 @@
          este paquete Livewire sólo aparece si alguien lo pide. Quien quiera
          navegación de Livewire lo escribe al usar el componente, igual que lo
          escribiría en un `<a>`, y la bolsa de atributos lo lleva. --}}
-    @if ($href) href="{{ $href }}" @else type="{{ $type }}" @endif
+    @if ($href) href="{{ \Zygma\Ui\Support\Url::safe($href) ?? '#' }}" @else type="{{ $type }}" @endif
     @if ($target) wire:loading.attr="disabled" wire:loading.class="zygma-btn-cargando" wire:target="{{ $target }}" @endif
-    {{ $attributes->class([$base, $alto, $variants[$variant] ?? $variants['ghost']]) }}
+    {{ $attributes->class([$base, $alto, $variants[$variant] ?? $variants['ghost'], 'border border-line hover:border-content-subtle' => $pill && $variant === 'ghost']) }}
 >
     {{-- El icono va por SLOT y no por prop: dice qué hace este botón, y eso
          sólo lo sabe quien lo monta. El del giro es lo contrario —lo decide

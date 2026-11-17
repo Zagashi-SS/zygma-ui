@@ -199,4 +199,49 @@ class FoldTest extends TestCase
         $this->assertStringNotContainsString('<b>x</b>', $html);
         $this->assertStringNotContainsString('</script><b>y</b>', $html);
     }
+
+    /**
+     * `xs` baja el disparador y las filas a 28 px, con el texto de 13 px
+     * (DUI-15). El recorte sigue saliendo de `rows`: cinco filas de 1.75rem.
+     */
+    public function test_el_tamano_xs_baja_disparador_y_filas_a_28_px(): void
+    {
+        $chico = $this->render('<x-zygma-fold size="xs" :rows="5" />');
+        $normal = $this->render('<x-zygma-fold :rows="5" />');
+
+        $this->assertMatchesRegularExpression('/id="[^"]*-btn"[^>]*class="flex h-7 [^"]*px-2 [^"]*text-\[13px\]/s', $chico);
+        $this->assertStringContainsString('flex h-7 cursor-pointer items-center px-2 text-[13px] text-content', $chico);
+        $this->assertStringContainsString('8.75rem', $chico);
+        $this->assertStringContainsString('flex h-8 cursor-pointer items-center px-3 text-sm text-content', $normal);
+        $this->assertStringContainsString('10rem', $normal);
+    }
+
+    /**
+     * El id sale del dato: uno al azar cambiaba en cada render y el morph de
+     * Livewire reemplazaba el disparador y la lista.
+     */
+    public function test_el_id_es_el_mismo_en_cada_render(): void
+    {
+        $this->assertStringContainsString('id="zygma-fold-estado-btn"', Blade::render('<x-zygma-fold wire:model.live="estado" />'));
+        $this->assertStringContainsString('id="zygma-fold-estado-btn"', Blade::render('<x-zygma-fold wire:model.live="estado" />'));
+    }
+
+    /**
+     * Con `search-using` el pliegue pregunta al servidor, como el select
+     * (DUI-6): el método llega a Alpine, el buscador se enciende aunque no se
+     * pida y espera 250 ms entre teclas. Sin él, todo sigue en el navegador.
+     */
+    public function test_search_using_pregunta_al_servidor(): void
+    {
+        $html = $this->render('<x-zygma-fold :options="[]" search-using="buscarProveedores" :searchable="false" />');
+
+        $this->assertStringContainsString("searchUsing: 'buscarProveedores'", $html);
+        $this->assertStringContainsString('x-model.debounce.250ms="search"', $html);
+        $this->assertStringContainsString(__('zygma-ui::fold.type_to_search'), $html);
+
+        $sinElla = $this->render('<x-zygma-fold :options="[]" />');
+
+        $this->assertStringContainsString('searchUsing: null', $sinElla);
+        $this->assertStringContainsString('x-model="search"', $sinElla);
+    }
 }

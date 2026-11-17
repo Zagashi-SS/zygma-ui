@@ -1,0 +1,211 @@
+/*
+ * <x-zygma-orbit>: un sistema solar. Lo del slot es el sol, quieto y de
+ * frente; alrededor, anillos inclinados en 3D con sus planetas, que giran.
+ * Como el sol y los anillos comparten el mismo espacio 3D, un planeta pasa
+ * por detrás del sol en la mitad lejana del anillo y por delante en la
+ * cercana, sin calcular nada.
+ *
+ * Cada planeta deshace los giros de sus ancestros —el del anillo, su
+ * ángulo, la inclinación y el ladeo— para mirar siempre de frente.
+ */
+.zygma-orbit {
+  position: relative;
+  width: 100%;
+  aspect-ratio: var(--zygma-orbit-ratio, 16/9);
+}
+.zygma-orbit-scene {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  perspective: 1600px;
+  transform-style: preserve-3d;
+}
+.zygma-orbit-sun {
+  position: relative;
+  width: var(--zygma-orbit-sun, 22cqw);
+  transform-style: preserve-3d;
+}
+.zygma-orbit-sun > * {
+  position: relative;
+}
+
+/* El halo del sol, si lo pide: una luz que respira. */
+.zygma-orbit-glow .zygma-orbit-sun::before {
+  content: "";
+  position: absolute;
+  inset: -60%;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    color-mix(in srgb, var(--zygma-orbit-light, #eb691e) 42%, transparent),
+    transparent
+  );
+  filter: blur(3cqw);
+  animation: zygma-orbit-breathe 5s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.zygma-orbit-plane {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform-style: preserve-3d;
+  transform: rotateZ(var(--zygma-orbit-lean, -14deg))
+    rotateX(var(--zygma-orbit-tilt, 72deg));
+}
+.zygma-orbit-path {
+  position: absolute;
+  left: calc(-1 * var(--r));
+  top: calc(-1 * var(--r));
+  width: calc(2 * var(--r));
+  height: calc(2 * var(--r));
+  border-radius: 50%;
+  border: 1px dashed color-mix(in srgb, currentColor 26%, transparent);
+  pointer-events: none;
+}
+.zygma-orbit-spin {
+  position: absolute;
+  transform-style: preserve-3d;
+  animation: zygma-orbit-spin var(--d) linear infinite;
+}
+.zygma-orbit-arm {
+  position: absolute;
+  transform-style: preserve-3d;
+  transform: rotateZ(var(--a)) translateX(var(--r));
+}
+.zygma-orbit-mote {
+  position: absolute;
+  width: 0.55cqw;
+  height: 0.55cqw;
+  background: currentColor;
+  opacity: var(--o, 0.25);
+  transform: rotateZ(var(--a)) translateX(calc(var(--r) + var(--j)));
+}
+
+.zygma-orbit-planet {
+  position: absolute;
+  /* Gira sobre su punto del anillo, no sobre su centro: si no, cada giro
+     que deshace lo saca del anillo. La cara queda centrada en el punto, el
+     tooltip encima y el nombre debajo.
+
+     El tooltip va dentro de la caja y no flotando fuera: Chrome recorta lo
+     que sobresale de un elemento girado en 3D, y un tooltip absoluto por
+     encima no se pintaba. Por eso tiene alto fijo, que el centrado descuenta,
+     y la caja no recibe el puntero: solo la cara. */
+  --zygma-orbit-tip-h: max(1.5rem, 3.2cqw);
+  transform-origin: 0 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.8cqw;
+  transform: rotateZ(calc(-1 * var(--a))) rotateZ(0deg)
+    rotateX(calc(-1 * var(--zygma-orbit-tilt, 72deg)))
+    rotateZ(calc(-1 * var(--zygma-orbit-lean, -14deg))) translate(-50%, calc(-1 * (var(--zygma-orbit-tip-h) + 0.8cqw + 0.5 * var(--zygma-orbit-size, 5.5cqw))));
+  animation: zygma-orbit-face var(--d) linear infinite;
+}
+.zygma-orbit-face {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--zygma-orbit-size, 5.5cqw);
+  height: var(--zygma-orbit-size, 5.5cqw);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c, color-mix(in srgb, currentColor 14%, transparent));
+  color: #fff;
+  font-weight: 700;
+  font-size: calc(var(--zygma-orbit-size, 5.5cqw) * 0.42);
+  line-height: 1;
+  box-shadow:
+    0 1.2cqw 2.4cqw -0.8cqw rgb(0 0 0/0.55),
+    0 0 0 1px rgb(255 255 255/0.08);
+}
+/* El volumen: una luz arriba a la izquierda, la sombra abajo a la derecha y
+   un filo de luz en el canto. Va encima de la cara, así que también redondea
+   un logo: se lee como una esfera y no como un círculo plano. */
+.zygma-orbit-face::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 32% 26%, rgb(255 255 255/0.55), rgb(255 255 255/0) 38%),
+    radial-gradient(circle at 70% 80%, rgb(0 0 0/0) 30%, rgb(0 0 0/0.5) 78%);
+  box-shadow:
+    inset 0.3cqw 0.4cqw 0.6cqw rgb(255 255 255/0.25),
+    inset -0.4cqw -0.6cqw 1cqw rgb(0 0 0/0.35);
+  pointer-events: none;
+}
+.zygma-orbit-face:not([style*="--c"]) {
+  color: inherit;
+}
+.zygma-orbit-face img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.zygma-orbit-name {
+  font-size: max(0.625rem, 1.5cqw);
+  white-space: nowrap;
+  opacity: 0.7;
+}
+
+/* El nombre de cada institución, al pasar el puntero sobre su cara. Mientras
+   se lee, se detiene solo su anillo: los demás siguen girando. */
+.zygma-orbit-face {
+  pointer-events: auto;
+}
+.zygma-orbit-tip {
+  height: var(--zygma-orbit-tip-h);
+  line-height: var(--zygma-orbit-tip-h);
+  padding: 0 0.65em;
+  border-radius: 0.45em;
+  background: var(--ui-content, #1c1b1a);
+  color: var(--ui-panel, #fff);
+  font-size: max(0.6875rem, 1.5cqw);
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+.zygma-orbit-planet:has(.zygma-orbit-face:hover) .zygma-orbit-tip {
+  opacity: 1;
+}
+.zygma-orbit-plane:has(.zygma-orbit-face:hover)
+  :is(.zygma-orbit-spin, .zygma-orbit-planet) {
+  animation-play-state: paused;
+}
+
+@keyframes zygma-orbit-spin {
+  to {
+    transform: rotateZ(360deg);
+  }
+}
+@keyframes zygma-orbit-face {
+  to {
+    transform: rotateZ(calc(-1 * var(--a))) rotateZ(-360deg)
+      rotateX(calc(-1 * var(--zygma-orbit-tilt, 72deg)))
+      rotateZ(calc(-1 * var(--zygma-orbit-lean, -14deg))) translate(-50%, calc(-1 * (var(--zygma-orbit-tip-h) + 0.8cqw + 0.5 * var(--zygma-orbit-size, 5.5cqw))));
+  }
+}
+@keyframes zygma-orbit-breathe {
+  0%,
+  100% {
+    opacity: 0.75;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zygma-orbit
+    :is(.zygma-orbit-spin, .zygma-orbit-planet, .zygma-orbit-sun)::before,
+  .zygma-orbit :is(.zygma-orbit-spin, .zygma-orbit-planet) {
+    animation: none;
+  }
+}

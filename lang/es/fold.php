@@ -7,4 +7,6 @@ return [
     'empty' => 'Sin coincidencias',
     'clear' => 'Limpiar la selección',
     'required' => '(obligatorio)',
+    'loading' => 'Buscando…',
+    'type_to_search' => 'Escribe para buscar',
 ];

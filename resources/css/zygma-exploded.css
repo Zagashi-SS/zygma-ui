@@ -1,0 +1,203 @@
+/*
+ * <x-zygma-exploded>: una tarjeta o un pase en despiece, a la manera de una
+ * lámina técnica. La pieza se pinta una vez por capa y cada copia conserva
+ * solo la suya; el escenario gira en diagonal y las copias se separan sobre
+ * la normal de la tarjeta. Juntas, las cinco suman la pieza tal cual.
+ *
+ * Las capas se eligen por la anatomía que comparten la tarjeta y el pase:
+ * el cuerpo (`.zygma-body`, con su color y sus sombras), el material
+ * (`.zygma-face`), el velo (`.zygma-veil`) y, encima, el contenido.
+ */
+.zygma-ex {
+  perspective: 1600px;
+  perspective-origin: 50% 30%;
+  /* Arriba, el aire que piden las capas al subir: cuatro separaciones sobre
+     una normal tumbada 56°. A la izquierda, los nombres. */
+  padding: 30cqw 10cqw 6cqw 30cqw;
+}
+.zygma-ex-stage {
+  position: relative;
+  transform-style: preserve-3d;
+  animation: zygma-ex-turn var(--zygma-ex-duration, 9s)
+    cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.zygma-ex-layer {
+  transform-style: preserve-3d;
+  animation: zygma-ex-lift var(--zygma-ex-duration, 9s)
+    cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.zygma-ex-layer + .zygma-ex-layer {
+  position: absolute;
+  inset: 0;
+}
+.zygma-ex-copy {
+  animation: zygma-ex-ghost var(--zygma-ex-duration, 9s) ease-in-out infinite;
+}
+.zygma-ex-layer:first-child .zygma-ex-copy {
+  animation: none;
+}
+
+/* El plano de cada capa, que se ve solo separado: una capa casi vacía, como
+   el velo, también tiene que leerse como una lámina. */
+.zygma-ex-layer:not(:first-child)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: var(--zygma-ex-radius, 3.72cqw);
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  background: color-mix(in srgb, currentColor 4%, transparent);
+  opacity: 0;
+  animation: zygma-ex-show var(--zygma-ex-duration, 9s) ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* El nombre de la capa, de frente a quien mira: deshace el giro del
+   escenario, y una guía lo une al canto izquierdo. */
+.zygma-ex-label {
+  position: absolute;
+  right: 100%;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  gap: 1.2cqw;
+  white-space: nowrap;
+  font-size: max(0.6875rem, 2.2cqw);
+  letter-spacing: 0.02em;
+  transform-origin: 100% 50%;
+  transform: rotateZ(calc(-1 * var(--zygma-ex-turn, -32deg)))
+    rotateX(calc(-1 * var(--zygma-ex-tilt, 56deg))) translateY(-50%);
+  opacity: 0;
+  animation: zygma-ex-show var(--zygma-ex-duration, 9s) ease-in-out infinite;
+  pointer-events: none;
+}
+.zygma-ex-label::after {
+  content: "";
+  width: 9cqw;
+  border-top: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+}
+
+/* Lo que conserva cada copia. */
+.zygma-ex-base .zygma-body > * {
+  visibility: hidden;
+}
+.zygma-ex-base .zygma-body {
+  box-shadow: 0 1.4cqw 3.2cqw -1.4cqw rgb(0 0 0/0.45) !important;
+}
+.zygma-ex-material .zygma-body,
+.zygma-ex-veil .zygma-body,
+.zygma-ex-edge .zygma-body,
+.zygma-ex-engraving .zygma-body {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.zygma-ex-material .zygma-body > :not(.zygma-face),
+.zygma-ex-veil .zygma-body > :not(.zygma-veil),
+.zygma-ex-edge .zygma-body > *,
+.zygma-ex-engraving .zygma-body > :is(.zygma-face, .zygma-veil) {
+  visibility: hidden;
+}
+.zygma-ex-edge .zygma-body {
+  box-shadow: inset 0 0.15cqw 0 rgb(255 255 255/0.18) !important;
+}
+
+/* Plana, gira en diagonal, se separa, se sostiene, se junta y vuelve. */
+@keyframes zygma-ex-turn {
+  0%,
+  8% {
+    transform: none;
+  }
+  22%,
+  76% {
+    transform: rotateX(var(--zygma-ex-tilt, 56deg))
+      rotateZ(var(--zygma-ex-turn, -32deg));
+  }
+  90%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes zygma-ex-lift {
+  0%,
+  24% {
+    transform: translateZ(0);
+  }
+  38%,
+  62% {
+    transform: translateZ(calc(var(--i) * var(--zygma-ex-gap, 9cqw)));
+  }
+  74%,
+  100% {
+    transform: translateZ(0);
+  }
+}
+@keyframes zygma-ex-show {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  42%,
+  58% {
+    opacity: 1;
+  }
+  66%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes zygma-ex-ghost {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  38%,
+  62% {
+    opacity: 0.86;
+  }
+  72%,
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Quieta: en diagonal y separada, que es lo que enseña. */
+.zygma-ex-still .zygma-ex-stage,
+.zygma-ex-still .zygma-ex-layer,
+.zygma-ex-still .zygma-ex-copy,
+.zygma-ex-still .zygma-ex-layer::before,
+.zygma-ex-still .zygma-ex-label {
+  animation: none;
+}
+.zygma-ex-still .zygma-ex-stage {
+  transform: rotateX(var(--zygma-ex-tilt, 56deg))
+    rotateZ(var(--zygma-ex-turn, -32deg));
+}
+.zygma-ex-still .zygma-ex-layer {
+  transform: translateZ(calc(var(--i) * var(--zygma-ex-gap, 9cqw)));
+}
+.zygma-ex-still .zygma-ex-layer:not(:first-child)::before,
+.zygma-ex-still .zygma-ex-label {
+  opacity: 1;
+}
+.zygma-ex-still .zygma-ex-layer:not(:first-child) .zygma-ex-copy {
+  opacity: 0.86;
+}
+@media (prefers-reduced-motion: reduce) {
+  .zygma-ex .zygma-ex-stage,
+  .zygma-ex .zygma-ex-layer,
+  .zygma-ex .zygma-ex-copy,
+  .zygma-ex .zygma-ex-layer::before,
+  .zygma-ex .zygma-ex-label {
+    animation: none;
+  }
+  .zygma-ex .zygma-ex-stage {
+    transform: rotateX(var(--zygma-ex-tilt, 56deg))
+      rotateZ(var(--zygma-ex-turn, -32deg));
+  }
+  .zygma-ex .zygma-ex-layer {
+    transform: translateZ(calc(var(--i) * var(--zygma-ex-gap, 9cqw)));
+  }
+  .zygma-ex .zygma-ex-layer:not(:first-child)::before,
+  .zygma-ex .zygma-ex-label {
+    opacity: 1;
+  }
+}

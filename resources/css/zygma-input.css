@@ -64,6 +64,25 @@
     border-color: transparent;
 }
 
+/* El tamaño `sm`: el radio de los controles de una tabla y el afijo más
+   ceñido, para que la caja quepa en 32 px sin que el texto toque el marco. */
+.zygma-campo-caja-sm {
+    border-radius: 0.5rem;
+}
+
+.zygma-campo-caja-sm > .zygma-campo-afijo {
+    padding-inline: 0.625rem;
+}
+
+.zygma-campo-caja-xs {
+    border-radius: 0.375rem;
+}
+
+.zygma-campo-caja-xs > .zygma-campo-afijo {
+    padding-inline: 0.5rem;
+    font-size: 13px;
+}
+
 .zygma-campo-afijo {
     display: grid;
     place-items: center;

@@ -186,12 +186,13 @@
     $svgNodo = function (array $nodo): string {
         $icono = $nodo['icono'] ?? null;
 
-        // Puede llegar como `Htmlable` —es lo que devuelve `svg()`— o como el
-        // marcado ya en texto. Ninguna de las dos se escapa: es SVG que el
-        // consumidor aporta a propósito, con el mismo contrato que un slot.
+        // Un `Htmlable` —es lo que devuelve `svg()`— pasa tal cual, con el
+        // mismo contrato que un slot. Un texto se escapa, como `{{ }}`: si no,
+        // un texto del usuario usado como icono era un XSS (DUI-2). Para
+        // marcado en texto, `new HtmlString(...)`.
         return $icono instanceof \Illuminate\Contracts\Support\Htmlable
             ? $icono->toHtml()
-            : (string) $icono;
+            : e((string) $icono);
     };
 
     // Sólo para el cuadrado de la vista compacta, que es el nodo entero y no

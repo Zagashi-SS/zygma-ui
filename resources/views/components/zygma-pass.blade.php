@@ -11,6 +11,9 @@
       mirror    · cromo líquido con la marca al centro
       press     · cartulina con el monograma en bajorrelieve
       noir      · vidrio ahumado sobre un halo de neón
+      lanyard   · gafete de evento en lino: ranura del cordón, el nombre de
+                  pila en grande y la banda del rol al pie (DUI-3)
+      club      · tarjeta de socio en metal: el nivel en grande y sesgado
 
     Cada estilo va sobre un material de zygma-pass.css; metal y cromo son
     shaders WebGL (x-zygma-material) con fallback en CSS, el resto CSS puro. Misma geometría física que <x-zygma-card>. Los textos
@@ -38,16 +41,20 @@
     // Foto para specimen; sin ella va el monograma.
     'photo' => null,
     'contactless' => true,
+    // El material, si no es el del estilo: metal, chrome, glass, holo,
+    // carbon, paper, noir o linen. Así una cara se viste con la textura de otra,
+    // como la marca al centro de mirror sobre el metal de access.
+    'material' => null,
     // light | dark. Sin valor, se deduce de la luminancia del color.
     'tone' => null,
     'font' => null,
 ])
 
 @php
-    $styles = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir'];
+    $styles = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir', 'lanyard', 'club'];
     $style = in_array($style, $styles, true) ? $style : 'access';
 
-    $orientation ??= in_array($style, ['ledger', 'noir'], true) ? 'landscape' : 'portrait';
+    $orientation ??= in_array($style, ['ledger', 'noir', 'club'], true) ? 'landscape' : 'portrait';
     $portrait = $orientation === 'portrait';
     $ratio = $portrait ? '0.6305' : '1.586';
     $radius = $portrait ? '5.9' : '3.72';
@@ -58,13 +65,15 @@
     $s = fn (float $v): string => round($v * $k, 2).'cqw';
     $pad = $s(8);
 
+    // Un color que trae CSS de más vuelve al de siempre (DUI-2).
+    $color = \Zygma\Ui\Support\Color::css($color) ?? '#1e293b';
     $light = ($tone ?? (\Zygma\Ui\Support\Color::wantsLightText((string) $color) ? 'light' : 'dark')) === 'light';
 
-    $caption ??= in_array($style, ['access', 'specimen', 'aurora', 'ledger', 'forge'], true) ? __("zygma-ui::pass.captions.$style") : null;
+    $caption ??= in_array($style, ['access', 'specimen', 'aurora', 'ledger', 'forge', 'club'], true) ? __("zygma-ui::pass.captions.$style") : null;
     $issuer ??= $brand;
 
     // Cada estilo es una cara sobre un material; metal y cromo van en shader.
-    $material = match ($style) {
+    $material = in_array($material, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $material : match ($style) {
         'access', 'ledger' => 'metal',
         'mirror' => 'chrome',
         'aurora' => 'glass',
@@ -72,6 +81,8 @@
         'forge' => 'carbon',
         'press' => 'paper',
         'noir' => 'noir',
+        'lanyard' => 'linen',
+        'club' => 'metal',
     };
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
 
@@ -82,7 +93,7 @@
 
 <div {{ $attributes->merge(['class' => '@container w-full']) }}>
     <div
-        class="zygma-pass zygma-pass-{{ $style }} zygma-mat-{{ $material }} {{ $light ? 'zygma-light text-white' : 'zygma-dark text-[#1c1b1a]' }} relative isolate w-full select-none overflow-hidden"
+        class="zygma-pass zygma-pass-{{ $style }} zygma-mat-{{ $material }} {{ $light ? 'zygma-light text-white' : 'zygma-dark text-[#1c1b1a]' }} zygma-body relative isolate w-full select-none overflow-hidden"
         style="
             --zygma-color: {{ $color }};
             aspect-ratio: {{ $ratio }};

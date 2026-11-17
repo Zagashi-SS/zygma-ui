@@ -40,8 +40,18 @@
 
     /* Un cristal tiene canto, y sin él la banda se queda flotando sobre nada.
      * `inset 0 1px 0` dibuja esa arista sin ocupar layout ni pedir un
-     * pseudoelemento. */
-    box-shadow: inset 0 1px 0 var(--ui-glint-edge, transparent);
+     * pseudoelemento.
+     *
+     * Y se suma a la sombra y al anillo de Tailwind, no los reemplaza. Esta
+     * hoja va sin capa, así que un `box-shadow` suelto ganaba a `shadow-*` y a
+     * `ring-*`: el diálogo nunca pintó su sombra y un anillo de foco sobre el
+     * cristal no se veía (DUI-51). Las variables son las que Tailwind 4
+     * compone; sin Tailwind valen nada. */
+    box-shadow:
+        inset 0 1px 0 var(--ui-glint-edge, transparent),
+        var(--tw-ring-offset-shadow, 0 0 #0000),
+        var(--tw-ring-shadow, 0 0 #0000),
+        var(--tw-shadow, 0 0 #0000);
 }
 
 /* Centrado, el reflejo de esquina cede al amanecer: tres luces en el borde de

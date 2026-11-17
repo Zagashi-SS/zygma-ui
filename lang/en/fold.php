@@ -7,4 +7,6 @@ return [
     'empty' => 'No matches',
     'clear' => 'Clear selection',
     'required' => '(required)',
+    'loading' => 'Searching…',
+    'type_to_search' => 'Type to search',
 ];

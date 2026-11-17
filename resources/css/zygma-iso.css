@@ -1,0 +1,358 @@
+/*
+ * Las figuras isométricas: <x-zygma-iso.edit>, .capture, .import y .export.
+ *
+ * Se importa desde el CSS de la aplicación, no se inyecta: estas figuras
+ * viven dentro de desplegables teletransportados y de componentes Livewire,
+ * y un <style> con @once ahí rompe el árbol de Alpine o queda como segundo
+ * elemento raíz. Ver el README.
+ *
+ * Como en x-zygma-sheet, las perillas salen de --ui-relief (1 en claro, 0 en
+ * oscuro): en claro la tinta pesa más y la sombra de las caras va hacia el
+ * texto; en oscuro, hacia el lienzo, para que la luz venga de arriba en los
+ * dos. El acento es --zygma-iso-acento, el primario si nadie lo cambia.
+ *
+ * Contrato: --ui-relief, --ui-primary-500, --ui-panel, --ui-panel-alt,
+ * --ui-canvas, --ui-content, --ui-content-muted, --ui-content-subtle y, para
+ * el suelo, --ui-line-strong.
+ */
+
+.zygma-iso {
+  --zygma-iso-acento: var(--ui-primary-500);
+  --zygma-iso-luz: calc(var(--ui-relief, 0) * 100%);
+  --zygma-iso-k: calc(1 + 0.45 * var(--ui-relief, 0));
+  --zygma-iso-tinta: color-mix(
+    in oklab,
+    var(--ui-content-muted) var(--zygma-iso-luz),
+    var(--ui-content-subtle)
+  );
+  --zygma-iso-arista: color-mix(
+    in oklab,
+    var(--ui-content-subtle) 60%,
+    var(--ui-panel)
+  );
+  --zygma-iso-sombra: color-mix(
+    in oklab,
+    var(--ui-content) var(--zygma-iso-luz),
+    var(--ui-canvas)
+  );
+  --zygma-iso-hoja: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ui-panel-alt) 45%, var(--ui-panel))
+      var(--zygma-iso-luz),
+    color-mix(in oklab, var(--ui-content-subtle) 12%, var(--ui-panel))
+  );
+  --zygma-iso-ficha: color-mix(
+    in oklab,
+    var(--ui-panel) var(--zygma-iso-luz),
+    color-mix(in oklab, var(--ui-content-subtle) 22%, var(--ui-panel))
+  );
+}
+
+/* El suelo de un escenario, para la caja que lleva una figura: el piso de
+   x-zygma-empty con la reja isométrica, que se desvanece hacia los bordes. La
+   reja va debajo del contenido sin pedirle a nadie un z-index. */
+.zygma-iso-suelo {
+  --zygma-iso-luz: calc(var(--ui-relief, 0) * 100%);
+  position: relative;
+  isolation: isolate;
+  background-color: color-mix(
+    in oklab,
+    color-mix(in oklab, var(--ui-primary-500) 3%, var(--ui-panel-alt))
+      var(--zygma-iso-luz),
+    color-mix(in oklab, var(--ui-content-subtle) 8%, var(--ui-panel))
+  );
+}
+.zygma-iso-suelo::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(
+      30deg,
+      var(--ui-line-strong) 0 1px,
+      transparent 1px 18px
+    ),
+    repeating-linear-gradient(
+      150deg,
+      var(--ui-line-strong) 0 1px,
+      transparent 1px 18px
+    );
+  opacity: 0.3;
+  mask-image: radial-gradient(
+    ellipse 55% 75% at 50% 62%,
+    #000 20%,
+    transparent 100%
+  );
+}
+
+/* Un solo grosor de línea, el mismo a cualquier tamaño. */
+.zygma-iso :is(polygon, path) {
+  stroke-width: 1px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+/* Las caras de un prisma salen de un solo color: arriba tal cual y los lados
+   mezclados hacia la sombra. */
+.zygma-iso-pieza polygon {
+  stroke: var(--zygma-iso-arista);
+}
+.zygma-iso-hoja {
+  --b: var(--zygma-iso-hoja);
+}
+.zygma-iso-ficha {
+  --b: var(--zygma-iso-ficha);
+}
+.zygma-iso-acento {
+  --b: color-mix(in oklab, var(--zygma-iso-acento) 70%, var(--ui-panel));
+}
+.zygma-iso-t {
+  fill: var(--b);
+}
+.zygma-iso-r {
+  fill: color-mix(in oklab, var(--b), var(--zygma-iso-sombra) 16%);
+}
+.zygma-iso-l {
+  fill: color-mix(in oklab, var(--b), var(--zygma-iso-sombra) 30%);
+}
+
+.zygma-iso-reja {
+  stroke: var(--zygma-iso-arista);
+  stroke-opacity: 0.6;
+}
+.zygma-iso-cabecera {
+  fill: var(--zygma-iso-tinta);
+  fill-opacity: calc(var(--zygma-iso-k) * 0.1);
+}
+.zygma-iso-tinta {
+  fill: var(--zygma-iso-tinta);
+  fill-opacity: calc(var(--zygma-iso-k) * 0.32);
+}
+.zygma-iso-brillo {
+  fill: var(--zygma-iso-acento);
+  fill-opacity: 0.75;
+}
+.zygma-iso-cursor {
+  fill: var(--zygma-iso-acento);
+  fill-opacity: 0.16;
+  stroke: var(--zygma-iso-acento);
+}
+
+/* El movimiento: cada pieza sale de su pose quieta y vuelve a ella, así que
+   una figura que aparece empieza siempre por el fotograma que dice qué pasa. */
+.zygma-iso-m {
+  animation-duration: 3.6s;
+  animation-iteration-count: infinite;
+}
+
+.zygma-iso-edit {
+  animation-name: zygma-iso-edit;
+  animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+}
+@keyframes zygma-iso-edit {
+  0%,
+  98%,
+  100% {
+    transform: none;
+  }
+  8% {
+    transform: var(--oa);
+  }
+  14%,
+  42% {
+    transform: var(--a);
+  }
+  50% {
+    transform: var(--ab);
+  }
+  56%,
+  84% {
+    transform: var(--b);
+  }
+  92% {
+    transform: var(--bo);
+  }
+}
+
+.zygma-iso-capture-0 {
+  animation-name: zygma-iso-capture-0;
+}
+.zygma-iso-capture-1 {
+  animation-name: zygma-iso-capture-1;
+}
+@keyframes zygma-iso-capture-0 {
+  0%,
+  40% {
+    transform: none;
+    opacity: 1;
+  }
+  50% {
+    transform: none;
+    opacity: 0;
+  }
+  52% {
+    transform: var(--arriba);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  64%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes zygma-iso-capture-1 {
+  0%,
+  40% {
+    transform: none;
+    opacity: 1;
+  }
+  50% {
+    transform: none;
+    opacity: 0;
+  }
+  62% {
+    transform: var(--arriba);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  74%,
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.zygma-iso-capture-2 {
+  animation-name: zygma-iso-capture-2;
+}
+@keyframes zygma-iso-capture-2 {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6);
+  }
+  16%,
+  40% {
+    transform: var(--posada);
+    opacity: 1;
+  }
+  50% {
+    transform: var(--posada);
+    opacity: 0;
+  }
+  80% {
+    transform: var(--arriba);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.zygma-iso-import-file {
+  animation-name: zygma-iso-import-file;
+}
+@keyframes zygma-iso-import-file {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.5);
+  }
+  26% {
+    transform: var(--posado);
+    opacity: 1;
+  }
+  34% {
+    transform: var(--posado);
+    opacity: 0;
+  }
+  76% {
+    transform: var(--arriba);
+    opacity: 0;
+    animation-timing-function: cubic-bezier(0.2, 0.6, 0.3, 1);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* Las filas que se encienden: apagadas en la pose quieta. */
+.zygma-iso-import-row,
+.zygma-iso-export-row {
+  opacity: 0;
+}
+.zygma-iso-import-row {
+  animation-name: zygma-iso-import-row;
+}
+@keyframes zygma-iso-import-row {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  38%,
+  72% {
+    opacity: 1;
+  }
+  82%,
+  100% {
+    opacity: 0;
+  }
+}
+
+.zygma-iso-export-file {
+  animation-name: zygma-iso-export-file;
+}
+@keyframes zygma-iso-export-file {
+  0% {
+    transform: none;
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.6, 1);
+  }
+  22% {
+    transform: var(--arriba);
+    opacity: 0;
+  }
+  24%,
+  60% {
+    transform: var(--posado);
+    opacity: 0;
+  }
+  66% {
+    transform: var(--posado);
+    opacity: 1;
+    animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1);
+  }
+  100% {
+    transform: none;
+    opacity: 1;
+  }
+}
+.zygma-iso-export-row {
+  animation-name: zygma-iso-export-row;
+}
+@keyframes zygma-iso-export-row {
+  0%,
+  30% {
+    opacity: 0;
+  }
+  38% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Quietas, en su pose: es el fotograma que dice qué pasa. */
+@media (prefers-reduced-motion: reduce) {
+  .zygma-iso-m {
+    animation: none;
+  }
+}

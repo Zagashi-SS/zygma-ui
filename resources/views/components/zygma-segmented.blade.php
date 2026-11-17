@@ -55,7 +55,7 @@
     // aporta a propósito, con el mismo contrato que un slot.
     $pinta = fn (mixed $icono): string => $icono instanceof \Illuminate\Contracts\Support\Htmlable
         ? $icono->toHtml()
-        : (string) $icono;
+        : e((string) $icono);
 @endphp
 
 @once('zygma-ui-group-styles')
@@ -73,7 +73,7 @@
                  cambia es la página, y eso se comparte, se abre en otra
                  pestaña y vuelve con el botón de atrás. --}}
             <a
-                href="{{ $opcion['href'] }}"
+                href="{{ \Zygma\Ui\Support\Url::safe($opcion['href']) ?? '#' }}"
                 class="zygma-segmento"
                 @if ((string) $value === $opcion['value']) aria-current="page" @endif
             >

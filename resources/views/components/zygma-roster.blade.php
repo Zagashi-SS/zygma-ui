@@ -171,6 +171,7 @@
                 <input
                     type="text"
                     x-model="q"
+                    class="text-base sm:text-sm"
                     placeholder="{{ $searchPlaceholder ?? __('zygma-ui::roster.search') }}"
                     aria-label="{{ $searchPlaceholder ?? __('zygma-ui::roster.search') }}"
                     autocomplete="off"

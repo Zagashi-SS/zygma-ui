@@ -27,6 +27,19 @@ final class Color
         return 0.2126 * $linear($r) + 0.7152 * $linear($g) + 0.0722 * $linear($b);
     }
 
+    /**
+     * El color tal cual si es un solo valor de CSS, o null. Se imprime dentro
+     * de un `style`, donde `{{ }}` escapa el HTML pero no el CSS: un `;`
+     * añadía otra declaración y un `url()` pedía una imagen a otro origen
+     * (DUI-2). `var(--ui-…)`, `oklch(…)` y `color-mix(…)` siguen pasando.
+     */
+    public static function css(?string $value): ?string
+    {
+        $value = trim((string) $value);
+
+        return $value === '' || preg_match('/[;{}<>"\'\\\\]|url\s*\(|\/\*|expression\s*\(/i', $value) ? null : $value;
+    }
+
     /** Si sobre este color el texto debe ir claro. */
     public static function wantsLightText(string $hex): bool
     {

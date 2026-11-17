@@ -244,4 +244,123 @@ class InputTest extends TestCase
 
         $this->assertSame(1, substr_count($html, '.zygma-campo-caja {'));
     }
+
+    /**
+     * `sm` mide 32 px, el alto de los controles de una tabla, y con afijo
+     * también: la caja pone el marco y al control se le descuentan sus dos
+     * píxeles, igual que en el tamaño de siempre.
+     */
+    public function test_el_tamano_sm_mide_32_px_con_afijo_o_sin_el(): void
+    {
+        $solo = $this->render('<x-zygma-input label="A" size="sm" />');
+        $conAfijo = $this->render('<x-zygma-input label="A" size="sm" prefix="$" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*\bh-8\b/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*\brounded-lg\b/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*h-\[30px\]/', $conAfijo);
+        $this->assertStringContainsString('zygma-campo-caja-sm', $conAfijo);
+        $this->assertStringNotContainsString('zygma-campo-caja-sm', $this->render('<x-zygma-input label="A" prefix="$" />'));
+    }
+
+    /**
+     * `xs` mide 28 px, el de la piel densa de una tabla (DUI-15): radio de 6,
+     * px-2 y texto de 13 px, como el botón `xs`. Con afijo también.
+     */
+    public function test_el_tamano_xs_mide_28_px_con_afijo_o_sin_el(): void
+    {
+        $solo = $this->render('<x-zygma-input label="A" size="xs" />');
+        $conAfijo = $this->render('<x-zygma-input label="A" size="xs" suffix="%" />');
+
+        $this->assertMatchesRegularExpression('/<input[^>]*\bh-7\b/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*\brounded-md px-2\b/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*text-\[13px\]/', $solo);
+        $this->assertMatchesRegularExpression('/<input[^>]*h-\[26px\]/', $conAfijo);
+        $this->assertStringContainsString('zygma-campo-caja-xs', $conAfijo);
+    }
+
+    /**
+     * Con `cell` y `rows` (DUI-42), el área de texto de un formulario es el
+     * editor de una celda: sale al `body` y se ancla encima del <td>, con el
+     * recuadro de la activa crecido. Lo que pone la celda —`x-model`, el
+     * máximo— llega al <textarea>; `title-from` se evalúa en la celda. Sin
+     * rótulo ni pista: los dice la columna.
+     */
+    public function test_en_la_celda_el_area_sale_al_body_y_se_ancla_al_td(): void
+    {
+        $html = $this->render('<x-zygma-input cell rows="3" label="Notas" hint="Lo que haga falta" x-model="borrador" x-bind:maxlength="limite.max" title-from="titulo" />');
+
+        $this->assertStringContainsString('<template x-teleport="body">', $html);
+        $this->assertStringContainsString(e("closest('td')"), $html);
+        // Hasta el `>` que cierra la etiqueta: el `x-init` lleva un `=>` dentro.
+        preg_match('/<textarea\b.*?\n\s*><\/textarea>/s', $html, $area);
+        $this->assertNotEmpty($area, 'falta el área');
+        $this->assertStringContainsString('x-model="borrador"', $area[0]);
+        $this->assertStringContainsString('x-bind:maxlength="limite.max"', $area[0]);
+        $this->assertStringContainsString('field-sizing-content', $area[0]);
+        $this->assertStringContainsString(e("titulo: (titulo) || ''"), $html);
+        $this->assertStringContainsString('zygma-cell-enter', $html);
+        $this->assertStringContainsString('zygma-cell-save', $html);
+        $this->assertStringNotContainsString('<label', $html);
+        $this->assertStringNotContainsString('Lo que haga falta', $html);
+
+        // En grande, la gramática de un diálogo (DUI-43): su caja y su telón,
+        // el distintivo en la cabecera y los botones de la casa en el pie.
+        $this->assertStringContainsString('zygma-dialog-chrome', $html);
+        $this->assertStringContainsString('zygma-dialog-backdrop', $html);
+        $this->assertStringContainsString('zygma-tile', $html);
+        $this->assertMatchesRegularExpression('/<button[^>]*type="button"[^>]*zygma-btn-primary|<button[^>]*zygma-btn-primary[^>]*type="button"/s', $html);
+        $this->assertStringContainsString(e("avisar('zygma-cell-save')"), $html);
+
+        // Sin `rows`, `cell` no cambia nada: el campo de una línea es del motor.
+        $this->assertStringNotContainsString('x-teleport', $this->render('<x-zygma-input cell />'));
+    }
+
+    /**
+     * Un ancho que llega en `class` gana al de siempre: con `w-full` puesto,
+     * un `w-56` perdía por el orden de la hoja y el buscador de una barra
+     * ocupaba la fila entera. Uno con prefijo (`sm:w-56`) deja el de base.
+     */
+    public function test_un_ancho_en_class_gana_al_de_siempre(): void
+    {
+        $this->assertMatchesRegularExpression('/<div class="w-56">/', $this->render('<x-zygma-input class="w-56" />'));
+        $this->assertMatchesRegularExpression('/<div class="w-full">/', $this->render('<x-zygma-input />'));
+        $this->assertMatchesRegularExpression('/<div class="w-full sm:w-56">/', $this->render('<x-zygma-input class="sm:w-56" />'));
+    }
+
+    /**
+     * `icon` pone un icono a la izquierda —la lupa de un buscador— y aparta el
+     * texto lo que mide, en cada tamaño. Es decoración: no se lee ni toma el
+     * puntero. Sin `svg()` en la aplicación, el nombre se ignora y el texto no
+     * se aparta.
+     */
+    public function test_el_icono_va_a_la_izquierda_y_aparta_el_texto(): void
+    {
+        // Solo si nadie cargó antes el sustituto: una vez definida, `svg()`
+        // existe para el resto de la suite.
+        if (! function_exists('svg')) {
+            $this->assertStringNotContainsString('ps-8', $this->render('<x-zygma-input size="sm" icon="lucide-search" />'));
+        }
+
+        require_once __DIR__.'/Support/svg.php';
+
+        foreach (['md' => 'ps-9', 'sm' => 'ps-8', 'xs' => 'ps-7'] as $tamano => $sangria) {
+            $html = $this->render('<x-zygma-input size="'.$tamano.'" icon="lucide-search" placeholder="Buscar" />');
+            preg_match('/<input[^>]*>/', $html, $campo);
+
+            $this->assertStringContainsString($sangria, $campo[0], "en $tamano");
+        }
+
+        $this->assertMatchesRegularExpression('/<span[^>]*pointer-events-none absolute[^>]*aria-hidden="true"[^>]*>\s*<svg data-icono="lucide-search"/', $html);
+    }
+
+    /**
+     * El id sale del dato: uno al azar cambiaba en cada render, el morph de
+     * Livewire tomaba el campo por otro y lo reemplazaba, y con `.live` se
+     * perdía el foco a media escritura.
+     */
+    public function test_el_id_es_el_mismo_en_cada_render(): void
+    {
+        $this->assertStringContainsString('id="zygma-input-monto"', Blade::render('<x-zygma-input wire:model.live.debounce.400ms="monto" />'));
+        $this->assertStringContainsString('id="zygma-input-monto"', Blade::render('<x-zygma-input wire:model.live.debounce.400ms="monto" />'));
+    }
 }

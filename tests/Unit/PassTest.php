@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Blade;
  */
 class PassTest extends TestCase
 {
-    private const STYLES = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir'];
+    private const STYLES = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir', 'lanyard', 'club'];
 
     private function render(string $blade): string
     {
@@ -31,7 +31,7 @@ class PassTest extends TestCase
             $html = $this->pass($style);
 
             $this->assertStringContainsString("zygma-pass-$style", $html, $style);
-            $this->assertMatchesRegularExpression('/zygma-mat-(metal|chrome|glass|holo|carbon|paper|noir)/', $html, $style);
+            $this->assertMatchesRegularExpression('/zygma-mat-(metal|chrome|glass|holo|carbon|paper|noir|linen)/', $html, $style);
             $this->assertStringContainsString('Keshav', $html, $style);
             $this->assertStringContainsString('3987 1634 951', $html, $style);
             // El QR va inline, sin fondo y en el color del texto.
@@ -48,7 +48,7 @@ class PassTest extends TestCase
     public function test_cada_estilo_nace_en_su_orientacion_y_se_puede_forzar(): void
     {
         foreach (self::STYLES as $style) {
-            $expected = in_array($style, ['ledger', 'noir'], true) ? '1.586' : '0.6305';
+            $expected = in_array($style, ['ledger', 'noir', 'club'], true) ? '1.586' : '0.6305';
             $this->assertStringContainsString("aspect-ratio: $expected", $this->pass($style), $style);
         }
 
@@ -58,13 +58,44 @@ class PassTest extends TestCase
 
     public function test_metal_y_cromo_montan_el_shader_y_el_resto_no(): void
     {
-        foreach (['access' => 'metal', 'ledger' => 'metal', 'mirror' => 'chrome'] as $style => $material) {
+        foreach (['access' => 'metal', 'ledger' => 'metal', 'mirror' => 'chrome', 'club' => 'metal'] as $style => $material) {
             $this->assertStringContainsString("x-zygma-material data-material=\"$material\"", $this->pass($style), $style);
         }
 
-        foreach (['specimen', 'aurora', 'forge', 'press', 'noir'] as $style) {
+        foreach (['specimen', 'aurora', 'forge', 'press', 'noir', 'lanyard'] as $style) {
             $this->assertStringNotContainsString('data-material="', $this->pass($style), $style);
         }
+    }
+
+    /**
+     * Una cara sobre el material de otra: la marca al centro de mirror sobre
+     * el metal de access. Un material que no existe deja el del estilo.
+     */
+    public function test_el_material_se_puede_cambiar_sin_cambiar_la_cara(): void
+    {
+        $html = Blade::render('<x-zygma-pass style="mirror" material="metal" name="Ana" />');
+        $this->assertStringContainsString('zygma-pass-mirror zygma-mat-metal', $html);
+        $this->assertStringContainsString('x-zygma-material data-material="metal"', $html);
+
+        $this->assertStringContainsString('zygma-pass-mirror zygma-mat-chrome', Blade::render('<x-zygma-pass style="mirror" material="oro" name="Ana" />'));
+    }
+
+    /**
+     * Mirror tiene un solo hueco arriba: el número, y sin él, desde cuándo es
+     * miembro. Lo que sube no se repite al pie.
+     */
+    public function test_mirror_sin_numero_pone_arriba_desde_cuando_es_miembro(): void
+    {
+        $desde = __('zygma-ui::pass.member_since', ['year' => '2026']);
+
+        $sinNumero = Blade::render('<x-zygma-pass style="mirror" name="Arturo" role="10 instituciones" since="2026" />');
+        $this->assertStringContainsString('<span class="shrink-0 uppercase">'.$desde.'</span>', $sinNumero);
+        $this->assertStringContainsString('>10 instituciones</p>', $sinNumero);
+
+        $conNumero = Blade::render('<x-zygma-pass style="mirror" name="Arturo" role="Miembro" since="2026" id="DC-0421" />');
+        $this->assertStringContainsString('<span class="shrink-0 uppercase">DC-0421</span>', $conNumero);
+        $this->assertStringContainsString('>Miembro · 2026</p>', $conNumero);
+        $this->assertStringNotContainsString($desde, $conNumero);
     }
 
     public function test_texturas_y_shader_van_una_sola_vez_por_pagina(): void
@@ -114,5 +145,41 @@ class PassTest extends TestCase
         $html = $this->render('<x-zygma-pass style="aurora" name="Keshav" />');
 
         $this->assertStringNotContainsString('fill="currentColor"', $html);
+    }
+
+    /**
+     * El gafete de evento (DUI-3): la ranura del cordón, el nombre de pila por
+     * separado —es lo que se lee a dos metros— y la banda del rol al pie, con
+     * el nivel. Va sobre lino, que es CSS sin imágenes.
+     */
+    public function test_el_gafete_separa_el_nombre_de_pila_y_lleva_la_banda_del_rol(): void
+    {
+        $html = $this->render('<x-zygma-pass style="lanyard" brand="Zygma" name="Ana Torres" role="Diseñadora" tier="Ponente" id="4821" />');
+
+        $this->assertStringContainsString('zygma-pass-ranura', $html);
+        $this->assertMatchesRegularExpression('/>\s*Ana\s*<\/p>/', $html);
+        $this->assertMatchesRegularExpression('/>\s*Torres\s*<\/p>/', $html);
+        $this->assertMatchesRegularExpression('/zygma-pass-banda[^>]*>.*Ponente/s', $html);
+        $this->assertStringContainsString('zygma-mat-linen', $html);
+    }
+
+    /**
+     * La tarjeta de socio (DUI-3): el nivel en grande y sesgado, como en las
+     * tarjetas de museo, y «miembro desde» con el año.
+     */
+    public function test_el_socio_pone_el_nivel_en_grande_y_el_ano_de_alta(): void
+    {
+        $this->app->setLocale('es');
+        $html = $this->render('<x-zygma-pass style="club" brand="Zygma" name="Ana Torres" tier="Oro" since="2026" id="4821" />');
+
+        $this->assertMatchesRegularExpression('/zygma-pass-nivel[^>]*>\s*Oro/', $html);
+        $this->assertStringContainsString('Miembro desde 2026', $html);
+    }
+
+    /** El lino también viste a otra cara y a la tarjeta bancaria. */
+    public function test_el_lino_viste_cualquier_cara_y_la_tarjeta(): void
+    {
+        $this->assertStringContainsString('zygma-mat-linen', $this->pass('aurora', 'material="linen"'));
+        $this->assertStringContainsString('zygma-mat-linen', Blade::render('<x-zygma-card finish="linen" />'));
     }
 }

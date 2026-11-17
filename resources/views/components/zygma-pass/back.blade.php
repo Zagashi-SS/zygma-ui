@@ -14,14 +14,16 @@
 ])
 
 @php
-    $styles = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir'];
+    $styles = ['access', 'specimen', 'aurora', 'ledger', 'forge', 'mirror', 'press', 'noir', 'lanyard', 'club'];
     $style = in_array($style, $styles, true) ? $style : 'access';
-    $orientation ??= in_array($style, ['ledger', 'noir'], true) ? 'landscape' : 'portrait';
+    $orientation ??= in_array($style, ['ledger', 'noir', 'club'], true) ? 'landscape' : 'portrait';
     $portrait = $orientation === 'portrait';
     $ratio = $portrait ? '0.6305' : '1.586';
     $radius = $portrait ? '5.9' : '3.72';
     $k = $portrait ? 1 : 0.7;
     $s = fn (float $v): string => round($v * $k, 2).'cqw';
+    // Un color que trae CSS de más vuelve al de siempre (DUI-2).
+    $color = \Zygma\Ui\Support\Color::css($color) ?? '#1e293b';
     $light = ($tone ?? (\Zygma\Ui\Support\Color::wantsLightText((string) $color) ? 'light' : 'dark')) === 'light';
     $material = match ($style) {
         'access', 'ledger' => 'metal',
@@ -31,6 +33,8 @@
         'forge' => 'carbon',
         'press' => 'paper',
         'noir' => 'noir',
+        'lanyard' => 'linen',
+        'club' => 'metal',
     };
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
 @endphp

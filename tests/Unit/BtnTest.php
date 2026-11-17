@@ -78,6 +78,22 @@ class BtnTest extends TestCase
         $this->assertStringNotContainsString('zygma-btn-danger', $clases);
     }
 
+    /**
+     * El secundario es la acción que acompaña en un pie (DUI-52): el cristal
+     * del diálogo con borde, para que junto al primario no se lea como texto.
+     * `bg-panel` queda debajo por si la app no importa zygma-dialog.css.
+     */
+    public function test_el_secundario_lleva_el_cristal_y_un_borde(): void
+    {
+        $clases = preg_split('/\s+/', $this->clases($this->render('<x-zygma-btn variant="secondary">X</x-zygma-btn>')));
+
+        foreach (['zygma-dialog-chrome', 'border', 'border-line', 'bg-panel', 'text-content'] as $clase) {
+            $this->assertContains($clase, $clases);
+        }
+        $this->assertNotContains('zygma-btn-primary', $clases);
+        $this->assertNotContains('text-content-muted', $clases);
+    }
+
     /** Una variante que no existe cae en el fantasma y no revienta. */
     public function test_una_variante_desconocida_cae_en_el_fantasma(): void
     {
@@ -202,6 +218,26 @@ class BtnTest extends TestCase
         $this->assertStringContainsString('h-[38px]', $this->clases($md));
     }
 
+    /** `xs` es el de la piel densa de una tabla: 28 px, radio de 6, px-2 y 13 px (DUI-15). */
+    public function test_el_tamano_xs_es_el_de_la_tabla_densa(): void
+    {
+        $clases = $this->clases($this->render('<x-zygma-btn size="xs">X</x-zygma-btn>'));
+
+        $this->assertStringContainsString('h-7 rounded-md px-2', $clases);
+        $this->assertStringContainsString('text-[13px]', $clases);
+        $this->assertStringNotContainsString('text-sm', $clases);
+    }
+
+    /** `sm` casa con los campos `sm` y los controles de una tabla: radio de 8 y px-2.5. */
+    public function test_el_tamano_sm_lleva_el_radio_de_los_controles_de_la_tabla(): void
+    {
+        $clases = $this->clases($this->render('<x-zygma-btn>X</x-zygma-btn>'));
+
+        $this->assertStringContainsString('rounded-lg', $clases);
+        $this->assertStringContainsString('px-2.5', $clases);
+        $this->assertStringNotContainsString('rounded-md', $clases);
+    }
+
     /**
      * Este componente NO inyecta su hoja, al revés que el resto del paquete.
      *
@@ -242,5 +278,24 @@ class BtnTest extends TestCase
                 "la variante {$variante} no lleva la clase base"
             );
         }
+    }
+
+    /**
+     * La píldora (DUI-14): radio completo y un punto más de relleno, porque el
+     * radio se come las esquinas; el alto no cambia, para que casen en una
+     * barra. El fantasma lleva filete: sin relleno, un borde redondo sin
+     * línea no se lee como botón.
+     */
+    public function test_la_pildora_redondea_del_todo_sin_cambiar_el_alto(): void
+    {
+        $sm = $this->clases($this->render('<x-zygma-btn pill>Exportar</x-zygma-btn>'));
+        $this->assertStringContainsString('h-8 rounded-full px-3.5', $sm);
+        $this->assertStringNotContainsString('rounded-lg', $sm);
+
+        $this->assertStringContainsString('h-7 rounded-full px-3', $this->clases($this->render('<x-zygma-btn pill size="xs">A</x-zygma-btn>')));
+        $this->assertStringContainsString('h-[38px] rounded-full px-5', $this->clases($this->render('<x-zygma-btn pill size="md">A</x-zygma-btn>')));
+
+        $this->assertStringContainsString('border-line', $this->clases($this->render('<x-zygma-btn pill variant="ghost">A</x-zygma-btn>')));
+        $this->assertStringNotContainsString('border-line', $this->clases($this->render('<x-zygma-btn variant="ghost">A</x-zygma-btn>')));
     }
 }

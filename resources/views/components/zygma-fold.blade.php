@@ -7,6 +7,10 @@
     'rows' => 5,
     'multiple' => false,
     'searchable' => true,
+    // El método del componente de Livewire que busca, como en el select
+    // (DUI-6): recibe el término y devuelve las opciones que casan. Con él,
+    // `options` solo trae lo elegido, para ponerle nombre antes de buscar.
+    'searchUsing' => null,
     'searchPlaceholder' => null,
     'emptyText' => null,
     'clearable' => true,
@@ -17,10 +21,13 @@
     'flush' => false,
     'id' => null,
     'required' => false,
+    // `xs` baja el disparador y las filas a 28 px con texto de 13: el de la
+    // piel densa de una tabla (DUI-15). Sin él, 32 px.
+    'size' => 'sm',
 ])
 
 @php
-    $uid = $id ?? 'zygma-fold-'.Str::random(6);
+    $searchable = $searchable || $searchUsing;
 
     // El catálogo se normaliza aquí, en PHP, y admite las dos formas con las
     // que llega en la práctica: el mapa corto —`['activo' => 'Solo activos']`,
@@ -34,10 +41,12 @@
             : ['value' => (string) $clave, 'label' => (string) $opcion];
     }
 
-    // La fila mide 2rem, así que el recorte es filas × 2. Un número raro
-    // —2.5 filas— dejaría media fila asomando, que es justo la pista de «esto
-    // sigue» que el recorte quiere dar; se admite, pero el defecto es entero.
-    $alto = max(1, (float) $rows) * 2;
+    $mini = $size === 'xs';
+    // La fila mide 2rem —1.75 en `xs`—, así que el recorte es filas × eso.
+    // Un número raro —2.5 filas— dejaría media fila asomando, que es justo la
+    // pista de «esto sigue» que el recorte quiere dar; se admite, pero el
+    // defecto es entero.
+    $alto = max(1, (float) $rows) * ($mini ? 1.75 : 2);
 
     $marcador = $placeholder ?? __('zygma-ui::fold.placeholder');
 
@@ -46,6 +55,11 @@
         ?? $attributes->get('wire:model.blur')
         ?? $attributes->get('wire:model');
     $conError = $campoDelModelo && $errors->has($campoDelModelo);
+
+    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
+    // el morph de Livewire tomara el disparador y la lista por otros y los
+    // reemplazara, y el foco se perdía al elegir con `.live`.
+    $uid = $id ?? 'zygma-fold-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
 @endphp
 
 {{--
@@ -111,6 +125,7 @@
         x-data="zygmaFold({
             options: @js($flat),
             searchable: @js((bool) $searchable),
+            searchUsing: @js($searchUsing),
             placeholder: @js($marcador),
             multiple: @js((bool) $multiple),
             chosenLabel: @js(__('zygma-ui::fold.chosen_count')),
@@ -146,7 +161,7 @@
             @keydown.down.prevent="open ? move(1) : openPanel()"
             @keydown.up.prevent="open ? move(-1) : openPanel()"
             @keydown.enter.prevent="open ? choose(active) : openPanel()"
-            class="flex h-8 w-full cursor-pointer items-center gap-2 bg-transparent px-3 text-start text-sm transition-colors hover:bg-panel-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 dark:focus-visible:ring-primary-500"
+            class="flex {{ $mini ? 'h-7 px-2 text-[13px]' : 'h-8 px-3 text-sm' }} w-full cursor-pointer items-center gap-2 bg-transparent text-start transition-colors hover:bg-panel-alt focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-600 dark:focus-visible:ring-primary-500"
         >
             <span
                 class="min-w-0 flex-1 truncate"
@@ -190,7 +205,7 @@
                     <input
                         type="text"
                         x-ref="search"
-                        x-model="search"
+                        {{ $searchUsing ? 'x-model.debounce.250ms' : 'x-model' }}="search"
                         @keydown.down.prevent="move(1)"
                         @keydown.up.prevent="move(-1)"
                         @keydown.enter.prevent="choose(active)"
@@ -200,7 +215,7 @@
                         aria-label="{{ $searchPlaceholder ?? __('zygma-ui::fold.search') }}"
                         autocomplete="off"
                         spellcheck="false"
-                        class="w-full rounded border border-line bg-panel-alt/60 px-2.5 py-1 text-sm text-content placeholder:text-content-muted focus:border-primary-600 focus:outline-none dark:focus:border-primary-500"
+                        class="w-full rounded border border-line bg-panel-alt/60 px-2.5 py-1 text-base sm:text-sm text-content placeholder:text-content-muted focus:border-primary-600 focus:outline-none dark:focus:border-primary-500"
                     />
                 </div>
             @endif
@@ -213,6 +228,7 @@
                 x-ref="list"
                 role="listbox"
                 :aria-multiselectable="multiple"
+                :aria-busy="loading"
                 style="height: {{ $alto }}rem"
                 class="overflow-y-auto overscroll-contain"
             >
@@ -223,7 +239,7 @@
                         :aria-selected="isChosen(item.value)"
                         @click="choose(i)"
                         @mouseenter="active = i"
-                        class="flex h-8 cursor-pointer items-center px-3 text-sm text-content"
+                        class="flex {{ $mini ? 'h-7' : 'h-8' }} cursor-pointer items-center {{ $mini ? 'px-2 text-[13px]' : 'px-3 text-sm' }} text-content"
                         :class="{
                             'bg-primary-500/15 font-medium': isChosen(item.value),
                             'bg-panel-alt': active === i && !isChosen(item.value),
@@ -261,7 +277,11 @@
                      escribe, y encogerla al quedarse sin coincidencias sería
                      justo el salto que ese alto viene a quitar. --}}
                 <li x-show="!visible.length" x-cloak class="flex h-full items-center justify-center px-3 text-center text-sm text-content-muted">
-                    {{ $emptyText ?? __('zygma-ui::fold.empty') }}
+                    <span x-show="loading">{{ __('zygma-ui::fold.loading') }}</span>
+                    @if ($searchUsing)
+                        <span x-show="waiting">{{ __('zygma-ui::fold.type_to_search') }}</span>
+                    @endif
+                    <span x-show="!loading && !waiting">{{ $emptyText ?? __('zygma-ui::fold.empty') }}</span>
                 </li>
             </ul>
         </div>

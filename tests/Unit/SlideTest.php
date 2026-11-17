@@ -114,8 +114,80 @@ class SlideTest extends TestCase
         $html = $this->render('<x-zygma-slide :open="true" dismiss="cerrar" title="Hola">cuerpo</x-zygma-slide>');
 
         $this->assertStringContainsString('aria-label="Cerrar"', $html);
-        $this->assertStringContainsString('keydown.escape.window="$wire.cerrar()"', $html);
-        $this->assertStringContainsString('wire:click="cerrar"', $html);
+        $this->assertStringContainsString('keydown.escape.window="cerrar()"', $html);
+        $this->assertStringContainsString('x-on:click="cerrar()"', $html);
+        $this->assertStringContainsString('$wire.cerrar()', $html);
+    }
+
+    /**
+     * Cerrar se anima: el panel sale con su transición y solo después avisa al
+     * componente, que lo quita con `@if`. Quitarlo de golpe era el cierre brusco.
+     */
+    public function test_cerrar_se_anima_antes_de_avisar_al_componente(): void
+    {
+        $html = $this->render('<x-zygma-slide :open="true" dismiss="cerrar" name="alta" title="Hola">cuerpo</x-zygma-slide>');
+
+        $this->assertStringContainsString('x-transition:leave="transition duration-200', $html);
+        $this->assertStringContainsString('setTimeout(() => $wire.cerrar(), espera)', $html);
+        $this->assertStringContainsString('x-on:zygma-slide-cerrar.window="$event.detail?.name === \'alta\' && cerrar()"', $html);
+        $this->assertStringNotContainsString('wire:click="cerrar"', $html);
+    }
+
+    /** Compacto: azulejo de 32px y menos aire arriba; sin él, el de siempre. */
+    public function test_compacto_baja_la_cabecera(): void
+    {
+        $normal = $this->render('<x-zygma-slide :open="true" title="Hola">cuerpo</x-zygma-slide>');
+        $compacto = $this->render('<x-zygma-slide :open="true" :compact="true" title="Hola">cuerpo</x-zygma-slide>');
+
+        $this->assertStringContainsString('px-5 pt-3.5', $normal);
+        $this->assertStringContainsString('px-5 py-2.5', $compacto);
+        $this->assertStringContainsString('zygma-tile-sm size-8', $compacto);
+        $this->assertStringNotContainsString('zygma-tile-sm size-8', $normal);
+    }
+
+    /** En modal es la misma caja, centrada, con sus cuatro esquinas, y entra creciendo desde el centro. */
+    public function test_en_modal_se_centra_y_crece_desde_el_centro(): void
+    {
+        $html = $this->render('<x-zygma-slide :open="true" :modal="true" width="lg" title="Hola">cuerpo</x-zygma-slide>');
+
+        $this->assertStringContainsString('items-center justify-center p-4', $html);
+        $this->assertStringContainsString('width: min(36rem, 100vw - 2rem); max-height: calc(100dvh - 2rem)', $html);
+        $this->assertStringContainsString('rounded-2xl border', $html);
+        $this->assertStringContainsString('x-transition:enter-start="translate-y-2 scale-[0.98] opacity-0"', $html);
+        $this->assertStringNotContainsString('justify-end', $html);
+    }
+
+    /** El riel va en su columna del lado que mira al centro, fuera de la tarjeta del contenido; sin él, ni columna ni tarjeta. */
+    public function test_el_riel_va_en_su_columna_al_costado(): void
+    {
+        $con = $this->render('<x-zygma-slide :open="true" title="Hola">cuerpo<x-slot:rail><button>Ampliar</button></x-slot:rail></x-zygma-slide>');
+        $sin = $this->render('<x-zygma-slide :open="true" title="Hola">cuerpo</x-zygma-slide>');
+
+        $this->assertStringContainsString('<aside class="flex w-11 shrink-0 flex-col items-center justify-center gap-1 max-sm:hidden order-first"', $con);
+        $this->assertStringContainsString('overflow-hidden sm:my-2 sm:rounded-xl sm:border sm:border-line sm:bg-panel sm:mr-2', $con);
+        $this->assertStringNotContainsString('sm:rounded-xl sm:border sm:border-line sm:bg-panel', $sin);
+        $this->assertStringContainsString('transition-[width] duration-300', $con);
+        $this->assertStringContainsString('<button>Ampliar</button>', $con);
+        $this->assertStringNotContainsString('<aside', $sin);
+    }
+
+    /**
+     * En el celular el panel ya ocupa la pantalla y la columna del riel le
+     * quitaba 52 de 390 px al formulario (DUI-48). Ahí el riel sube a la
+     * cabecera, entre el título y la equis, con las mismas acciones.
+     */
+    public function test_en_el_celular_el_riel_sube_a_la_cabecera(): void
+    {
+        $con = $this->render('<x-zygma-slide :open="true" dismiss="cerrar" title="Hola">cuerpo<x-slot:rail><button>Ampliar</button></x-slot:rail></x-zygma-slide>');
+        $sin = $this->render('<x-zygma-slide :open="true" dismiss="cerrar" title="Hola">cuerpo</x-zygma-slide>');
+
+        $enCabecera = strpos($con, '<div class="flex shrink-0 items-center gap-1 sm:hidden">');
+
+        $this->assertNotFalse($enCabecera);
+        $this->assertGreaterThan(strpos($con, 'id="panel-titulo"'), $enCabecera);
+        $this->assertLessThan(strpos($con, 'aria-label="Cerrar"'), $enCabecera);
+        $this->assertSame(2, substr_count($con, '<button>Ampliar</button>'));
+        $this->assertStringNotContainsString('sm:hidden', $sin);
     }
 
     /** El cuerpo se desplaza por dentro, no la página. */

@@ -175,4 +175,22 @@ class TileTest extends TestCase
         // `.zygma-tile-sm {` y no `.zygma-tile {`: este aparece dos veces, una en la capa.
         $this->assertSame(1, substr_count($html, '.zygma-tile-sm {'));
     }
+
+    /**
+     * Redondo es un círculo con su aro, y la luz arriba al centro: con la de la
+     * esquina, en un círculo el tinte se leía torcido. Un `light` explícito
+     * sigue mandando.
+     */
+    public function test_redondo_es_un_circulo_con_la_luz_arriba(): void
+    {
+        $redondo = $this->marcado('<x-zygma-tile round />');
+
+        $this->assertStringContainsString('zygma-tile-round rounded-full', $redondo);
+        $this->assertStringNotContainsString('rounded-xl', $redondo);
+        $this->assertStringContainsString('--zygma-tile-x: 50%; --zygma-tile-y: 18%;', $redondo);
+
+        $this->assertStringContainsString('--zygma-tile-x: 82%', $this->marcado('<x-zygma-tile round light="right" />'));
+        $this->assertStringNotContainsString('--zygma-tile-x', $this->marcado('<x-zygma-tile />'));
+        $this->assertStringNotContainsString('zygma-tile-round', $this->marcado('<x-zygma-tile />'));
+    }
 }

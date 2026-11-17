@@ -30,12 +30,16 @@
 
     $inicial = mb_strtoupper(mb_substr(trim((string) $label) ?: '?', 0, 1));
 
-    // El icono llega como marcado —`svg('lucide-user')` devuelve un
-    // `Htmlable`— o ya en texto. Ninguno se escapa: es SVG que el consumidor
-    // aporta a propósito, con el mismo contrato que un slot.
+    // El icono llega como marcado: `svg('lucide-user')` devuelve un
+    // `Htmlable` y pasa tal cual, con el mismo contrato que un slot. Un texto
+    // se escapa, como `{{ }}`: si no, un texto del usuario usado como icono
+    // era un XSS (DUI-2). Para marcado en texto, `new HtmlString(...)`.
     $pinta = fn (mixed $icono): string => $icono instanceof \Illuminate\Contracts\Support\Htmlable
         ? $icono->toHtml()
-        : (string) $icono;
+        : e((string) $icono);
+
+    // Va dentro de un `style`: un color con CSS de más se descarta (DUI-2).
+    $color = \Zygma\Ui\Support\Color::css($color);
 
     // El degradado de marca es para personas. Una cuadrada sin color se queda
     // en el hueco neutro: el naranja detrás de la inicial de un banco dice

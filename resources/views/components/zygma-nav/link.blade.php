@@ -9,7 +9,7 @@
 
 <li class="relative">
     <a
-        href="{{ $href }}"
+        href="{{ \Zygma\Ui\Support\Url::safe($href) ?? '#' }}"
         {{-- Señalar un enlace sin panel cierra el que hubiera abierto, con el
              mismo retardo que salir de la barra: cruzarlo de paso no debería
              cerrar nada. --}}

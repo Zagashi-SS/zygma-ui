@@ -58,7 +58,7 @@ al instante sin reinstalar nada.
 **3 · El escaneo de Tailwind**, en `resources/css/app.css`:
 
 ```css
-@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
+@source '../../vendor/zygma/zygma-ui/resources/views/**/*.blade.php';
 ```
 
 Sin esa línea las utilidades que usan los componentes no se generan y todo
@@ -84,27 +84,35 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | Componente           | Qué es                                                                                                     |
 | -------------------- | ---------------------------------------------------------------------------------------------------------- |
 | `<x-zygma-card>`      | Tarjeta bancaria: color de marca, logo, chip, número, titular y acabado (`finish`)                         |
-| `<x-zygma-pass>`      | Pase de miembro o de evento en ocho estilos (access, specimen, aurora, ledger, forge, mirror, press, noir) |
+| `<x-zygma-pass>`      | Pase de miembro o de evento en diez estilos (access, specimen, aurora, ledger, forge, mirror, press, noir, lanyard, club) |
 | `<x-zygma-card.back>` | Reverso de la bancaria: banda magnética y quién la emite                                                   |
 | `<x-zygma-pass.back>` | Reverso del pase: la marca al centro sobre el mismo material                                               |
 | `<x-zygma-scene>`     | Escenario 3D en CSS: anverso, reverso, canto con grosor, giro y reflejo                                    |
-| `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos                                     |
-| `<x-zygma-select>`    | Desplegable: uno o varios de un catálogo, con búsqueda, grupos y teclado                                   |
+| `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos, con `size="sm"` mide 32 px                                     |
+| `<x-zygma-date-filter>` | Filtro de fecha como chip: campo, operador y valor, con atajos por prop. El rango `from`/`to` en ISO viaja por `wire:model` |
+| `<x-zygma-day-picker>` | Un solo día en una pieza: ‹ día ›, corto o largo y de ancho fijo, con `min`/`max` y un panel con Hoy, Ayer y otro día. El día en ISO viaja por `wire:model` |
+| `<x-zygma-select>`    | Desplegable: uno o varios de un catálogo, con búsqueda, grupos y teclado; con `size="sm"` mide 32 px                                   |
 | `<x-zygma-fold>`      | El mismo catálogo sin flotar: la lista se abre dentro del padre, con alto fijo por `rows`                  |
 | `<x-zygma-avatar>`    | La cara de alguien: retrato, logotipo, icono o la inicial. Redonda para personas, cuadrada para marcas       |
 | `<x-zygma-roster>`    | Elegir de una lista con cara: retrato, nombre y la línea que lo sitúa. Radios nativos, con búsqueda y grupos |
 | `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones                                     |
 | `<x-zygma-slide>`     | Panel lateral: el diálogo anclado a un costado y a todo el alto, con el cuerpo desplazable por dentro |
-| `<x-zygma-btn>`       | Botón con relieve en tres variantes (primary, danger, ghost), icono por slot y estado de carga             |
+| `<x-zygma-btn>`       | Botón con relieve en cuatro variantes (primary, secondary, danger, ghost), icono por slot y estado de carga |
 | `<x-zygma-flow>`      | Visor de flujos: dos listas de PHP —nodos y aristas— y el diagrama sale colocado, con pan y zoom           |
 | `<x-zygma-tile>`      | Distintivo de tono: icono centrado en una caja teñida por lo que significa, con halo y latido opcionales   |
 | `<x-zygma-badge>`     | Insignia junto a un dato: categórica, estado con punto o excepcional con fondo, e icono en lugar del punto |
 | `<x-zygma-panel>`     | Panel de contenido: marco, con cabecera y pie opcionales. Sin relleno por defecto                          |
 | `<x-zygma-stat>`      | Un dato con su nombre: rótulo en versalitas, valor y nota opcional, con tono semántico                     |
+| `<x-zygma-timeline>`  | La historia de algo: riel vertical con un icono por entrada, quién hizo qué y cuándo, y una tarjeta de detalle opcional |
+| `<x-zygma-inspector>` | El detalle de lo elegido en una columna que empuja la lista; con `resizable` su borde se arrastra y con `persist` guarda el ancho |
+| `<x-zygma-rail>`      | La barra de la izquierda de una pantalla con lista y detalle; las secciones por slot, y `resizable` como el inspector |
+| `<x-zygma-rail.section>` y `<x-zygma-rail.option>` | Las secciones del riel: un encabezado con icono y sus opciones con cuenta, puesta y vacía, con su propia hoja |
 | `<x-zygma-hint>`      | Una pista de una línea: icono a la izquierda, lo importante en negrita y el resto atenuado                 |
 | `<x-zygma-code>`      | Un bloque de código con su lenguaje, botón de copiar y color puesto en el servidor                         |
 | `<x-zygma-callout>`   | Un aviso en tarjeta delgada, en cinco tonos; desde markdown con `> [!TIP]`                                 |
 | `<x-zygma-group>`     | Une botones, campos y contadores en una sola pieza: un marco y un filete entre cada dos                    |
+| `<x-zygma-selection>` | La barra de lo seleccionado en una tabla: «8 seleccionados», sus acciones en un grupo y la equis           |
+| `<x-zygma-iso.edit>`, `.capture`, `.import`, `.export` | Figuras isométricas de las herramientas de una tabla, con `logo`; su hoja se importa |
 | `<x-zygma-segmented>` | Elegir uno: pista con ficha, o píldoras que envuelven. Radios nativos, sin JavaScript                      |
 | `<x-zygma-matrix>`    | Malla de puntos que dibuja una silueta y la recorre una onda. La marca como fondo, no un patrón          |
 | `<x-zygma-reveal>`    | Una onda de luz que descubre una forma al pasar y no deja nada detrás                                    |
@@ -156,8 +164,35 @@ utilidades, la aplicación consumidora tiene que escanear las vistas del
 paquete:
 
 ```css
-@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
+@source '../../vendor/zygma/zygma-ui/resources/views/**/*.blade.php';
 ```
+
+## Tipografía
+
+El paquete no carga ni fija una fuente: hereda `--font-sans` y `--font-mono`
+del tema de la aplicación, igual que hereda su paleta. El único CSS que nombra
+una es `zygma-code.css`: pone `"Geist Mono"` después de `ui-monospace`, así que
+donde el navegador entiende `ui-monospace` gana la monoespaciada del sistema, y
+donde no, Geist Mono si la app la cargó.
+
+En Zygma:
+
+| Uso                                     | Fuente     | Peso              |
+| --------------------------------------- | ---------- | ----------------- |
+| Todo el texto de la interfaz            | Geist      | 400, 500, 600, 700 |
+| Código y bloques monoespaciados         | Geist Mono | 400 a 700         |
+| El logo y la frase *tus cuentas al día* | Roboto     | SemiBold (600)    |
+
+- **Geist y Geist Mono** las define el tema de la app en `@theme inline`
+  (`--font-sans: "Geist"`, `--font-mono: "Geist Mono"`), y los layouts las
+  cargan desde `fonts.bunny.net`.
+- **El sandbox** las sirve desde `public/fonts`, porque su CSP (`font-src
+  'self'`) no deja cargar fuentes de otro dominio. Una app que instale el
+  paquete con una CSP así tiene que hacer lo mismo.
+- **Roboto SemiBold** es solo para la marca: el logotipo y la frase. Es una
+  decisión tomada que todavía no se aplica; hoy ningún layout carga Roboto, y
+  la frase sale con la fuente del sistema donde aparece, como en el estado de
+  cuenta en PDF.
 
 ## Etiqueta de origen
 
@@ -199,7 +234,7 @@ documentarlo.
 desde el CSS de la aplicación:
 
 ```css
-@import "../../vendor/zygma/ui/resources/css/zygma-btn.css";
+@import "../../vendor/zygma/zygma-ui/resources/css/zygma-btn.css";
 ```
 
 El resto inyecta su hoja con `@once` y eso funciona porque se montan dentro
@@ -210,6 +245,23 @@ component».
 
 El singleton `zygma-ui.btn-styles` sigue existiendo para quien sepa que su
 botón nunca abre un componente.
+
+Las figuras de `x-zygma-iso` tampoco la inyectan, por la otra mitad del mismo
+problema: viven dentro de desplegables teletransportados y de paneles de
+Livewire, y un `<style>` ahí rompe el árbol de Alpine al abrirse. Se importan
+igual:
+
+```css
+@import "../../vendor/zygma/zygma-ui/resources/css/zygma-iso.css";
+```
+
+Y el cristal de `x-zygma-dialog` lo comparten todos los paneles flotantes
+—select, autocompletar, combobox, chip de fecha, selector de día—, que también
+viven teletransportados. Sin esta hoja se quedan con su fondo de panel:
+
+```css
+@import "../../vendor/zygma/zygma-ui/resources/css/zygma-dialog.css";
+```
 
 ## Publicables
 

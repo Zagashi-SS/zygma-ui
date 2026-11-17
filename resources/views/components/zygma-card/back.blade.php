@@ -19,6 +19,8 @@
 ])
 
 @php
+    // Un color que trae CSS de más vuelve al de siempre (DUI-2).
+    $color = \Zygma\Ui\Support\Color::css($color) ?? '#1e293b';
     $light = ($tone ?? (\Zygma\Ui\Support\Color::wantsLightText((string) $color) ? 'light' : 'dark')) === 'light';
     $portrait = $orientation === 'portrait';
     $ratio = $portrait ? '0.6305' : '1.586';
@@ -28,7 +30,7 @@
     $zone = $portrait
         ? 'left: 10.3cqw; top: 0; width: 23.5cqw; height: 100%;'
         : 'left: 0; top: 6.5cqw; width: 100%; height: 14.8cqw;';
-    $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir'], true) ? $finish : null;
+    $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $finish : null;
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
 @endphp
 
