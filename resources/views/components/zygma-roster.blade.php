@@ -54,7 +54,12 @@
 ])
 
 @php
-    $uid = $id ?? 'zygma-roster-'.Str::random(6);
+    // Enlace, id y error salen de `Support\Campo`, el mismo para todos los campos (DUI-55).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-roster', $id, $errors ?? null, xModel: false);
+    $uid = $pieza->id;
+    $errors ??= new \Illuminate\Support\ViewErrorBag;
+    $conError = $pieza->error !== null;
+    $describe = $pieza->describe($hint);
 
     // El catálogo se normaliza aquí, en PHP, y no en el navegador: la fila la
     // pinta Blade, así que a JavaScript sólo le llega el texto por el que se
@@ -110,21 +115,11 @@
     // `$errors` lo comparte un middleware del grupo `web`, y un paquete no
     // puede dar por hecho que está dentro de él: un correo, un PDF o una
     // prueba renderizan sin sesión.
-    $errors ??= new \Illuminate\Support\ViewErrorBag;
-
-    // Las tres variantes, no sólo `wire:model`: con `.live` o `.blur` el
-    // nombre se quedaba vacío y `MessageBag::has(null)` responde «¿hay algún
-    // error?», que pinta el de otro campo debajo de este.
-    $campoDelModelo = $attributes->get('wire:model.live')
-        ?? $attributes->get('wire:model.blur')
-        ?? $attributes->get('wire:model');
-
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.roster-styles') !!}</style>
-@endonce
+@endassets
 
 <div
     {{ $attributes->whereDoesntStartWith('wire:')->class(['w-full']) }}
@@ -159,6 +154,9 @@
         ])
         style="--zygma-roster-alto: {{ $alto }}rem"
         role="{{ $multiple ? 'group' : 'radiogroup' }}"
+        {{-- `aria-invalid` vale en un radiogroup, no en un group. --}}
+        @if ($conError && ! $multiple) aria-invalid="true" @endif
+        @if ($describe) aria-describedby="{{ $describe }}" @endif
         @if ($label) aria-label="{{ $label }}" @endif
     >
         @if ($searchable)
@@ -213,7 +211,11 @@
                             class="sr-only"
                             name="{{ $uid }}{{ $multiple ? '[]' : '' }}"
                             value="{{ $fila['value'] }}"
-                            @required($required)
+                            {{-- Solo con radios: el HTML no sabe decir «al menos
+                                 una casilla», y `required` en cada una obligaba
+                                 a marcarlas todas. Con `multiple`, el mínimo lo
+                                 valida el servidor. --}}
+                            @required($required && ! $multiple)
                             {{ $attributes->whereStartsWith('wire:') }}
                         >
 
@@ -258,13 +260,5 @@
         </div>
     </div>
 
-    @if ($campoDelModelo)
-        @error($campoDelModelo)
-            <p class="mt-1 text-xs text-danger">{{ $message }}</p>
-        @enderror
-    @endif
-
-    @if ($hint && ! $conError)
-        <p class="mt-1 text-xs text-content-subtle">{{ $hint }}</p>
-    @endif
+    @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
 </div>

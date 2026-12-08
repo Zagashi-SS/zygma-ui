@@ -69,10 +69,13 @@
     .zygma-avatar-marca {
         background-image: linear-gradient(
             135deg,
-            var(--ui-primary-500, #e85002),
-            color-mix(in oklch, var(--ui-primary-500, #e85002) 78%, #000)
+            var(--ui-primary-500, #c44000),
+            color-mix(in oklch, var(--ui-primary-500, #c44000) 78%, #000)
         );
+        /* El texto contrasta con el acento del tema: con uno claro, el blanco
+           se perdía (2.35:1 en el oscuro del sandbox). */
         color: #fff;
+        color: contrast-color(var(--ui-primary-500, #c44000));
     }
 
     /* El hueco de lo que no es una persona y no trae color. */

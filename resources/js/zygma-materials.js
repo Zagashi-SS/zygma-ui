@@ -4,8 +4,10 @@
  * un rectángulo con un material no hace falta una escena.
  *
  * Se registra como directiva de Alpine, `x-zygma-material`, y lee del propio
- * elemento `data-material` y `data-color`. Si el navegador no da WebGL, no
- * hace nada y queda a la vista el fallback en CSS que el pase ya lleva.
+ * elemento `data-material` y `data-color`. Pinta en el `<canvas wire:ignore>`
+ * que el servidor deja dentro: si lo creara aquí, el morph de Livewire lo
+ * quitaría en cada render. Si el navegador no da WebGL, o pierde el
+ * contexto, queda a la vista el fallback en CSS que el pase ya lleva.
  *
  * Va inline en el componente con `@once`, autocontenido: cada aplicación que
  * instale el paquete lo tiene sin tocar su Vite.
@@ -79,7 +81,9 @@ void main(){
 
   function hexToRgb(hex) {
     let h = String(hex || "#1e293b").replace("#", "");
-    if (h.length === 3) h = h.replace(/(.)/g, "$1$1");
+    // Con una función y no con "$1$1": Livewire pone este JS en la cabecera
+    // con un preg_replace, y ahí `$1` es una referencia.
+    if (h.length === 3) h = h.replace(/./g, (c) => c + c);
     const n = parseInt(h.padEnd(6, "0"), 16);
     return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
   }
@@ -99,8 +103,8 @@ void main(){
   // vivos; si una página muestra más de una docena de tarjetas metálicas,
   // pasar a un solo contexto fuera de pantalla que copie a canvas 2D.
   function mount(el) {
-    const canvas = document.createElement("canvas");
-    canvas.setAttribute("aria-hidden", "true");
+    const canvas = el.querySelector(":scope > canvas");
+    if (!canvas) return null;
     canvas.style.cssText =
       "position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;";
     const gl = canvas.getContext("webgl2", {
@@ -138,7 +142,9 @@ void main(){
     // La semilla sale del elemento y no del reloj, para que la misma
     // tarjeta pinte siempre el mismo metal.
     const seed = (el.dataset.seed ? parseFloat(el.dataset.seed) : 0) || 0;
+    let perdido = false;
     function draw() {
+      if (perdido) return;
       const material = el.dataset.material;
       const pr = SOURCES[material] ? program(material) : null;
       if (!pr) {
@@ -167,22 +173,31 @@ void main(){
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
 
-    el.prepend(canvas);
     const ro = new ResizeObserver(draw);
     ro.observe(el);
+    // Con demasiados contextos vivos el navegador suelta el más viejo: el
+    // lienzo se retira y deja ver el fallback.
+    canvas.addEventListener("webglcontextlost", () => {
+      perdido = true;
+      ro.disconnect();
+      canvas.style.display = "none";
+    });
     draw();
 
     return {
       draw,
       destroy() {
         ro.disconnect();
-        canvas.remove();
+        gl.getExtension("WEBGL_lose_context")?.loseContext();
       },
     };
   }
 
   function register(Alpine) {
-    Alpine.directive("zygma-material", (el, _, { cleanup }) => {
+    // En cada render, Livewire inicializa el HTML entrante en modo clon antes
+    // del morph: sin skipDuringClone, cada cara montaría un contexto que nadie
+    // suelta.
+    Alpine.directive("zygma-material", Alpine.skipDuringClone((el, _, { cleanup }) => {
       const ctx = mount(el);
       if (!ctx) return;
       // Livewire re-renderiza y cambia los data-*: se repinta sin remontar.
@@ -195,7 +210,7 @@ void main(){
         mo.disconnect();
         ctx.destroy();
       });
-    });
+    }));
   }
 
   // Alpine puede estar ya arrancado (wire:navigate) o arrancar después.

@@ -62,7 +62,7 @@
   }
 
   .zygma-code-copy:focus-visible {
-    outline: 2px solid var(--ui-primary-500, #e85002);
+    outline: 2px solid var(--ui-primary-500, #c44000);
     outline-offset: 1px;
   }
 
@@ -94,7 +94,7 @@
   }
 
   .zygma-code-t-keyword {
-    color: var(--ui-code-keyword, var(--ui-primary-500, #e85002));
+    color: var(--ui-code-keyword, var(--ui-primary-500, #c44000));
   }
   .zygma-code-t-string {
     color: var(--ui-code-string, var(--ui-success, #15803d));
@@ -114,6 +114,6 @@
     font-weight: 500;
   }
   .zygma-code-t-type {
-    color: var(--ui-code-type, var(--ui-primary-500, #e85002));
+    color: var(--ui-code-type, var(--ui-primary-500, #c44000));
   }
 }

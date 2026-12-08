@@ -208,4 +208,30 @@ class DocumentacionParaAgentesTest extends TestCase
             );
         }
     }
+
+    /**
+     * La skill promete que cada token lleva valor de respaldo: si el tema no
+     * lo define, el componente deja de seguirlo pero no se rompe. Seis hojas
+     * no lo cumplían, y sin `--ui-content-subtle` el dibujo de un vacío
+     * desaparecía entero (DUI-67).
+     */
+    public function test_cada_token_lleva_su_respaldo(): void
+    {
+        foreach (glob(__DIR__.'/../../resources/css/*.css') ?: [] as $hoja) {
+            preg_match_all('/var\((--ui-[a-z0-9-]+)\)/', (string) file_get_contents($hoja), $sinRespaldo);
+            $this->assertSame([], array_values(array_unique($sinRespaldo[1])), basename($hoja).' lee tokens sin respaldo');
+        }
+    }
+
+    /** Un mismo token, un mismo respaldo: el acento tenía tres. */
+    public function test_el_acento_tiene_un_solo_respaldo(): void
+    {
+        $respaldos = [];
+        foreach (glob(__DIR__.'/../../resources/css/*.css') ?: [] as $hoja) {
+            preg_match_all('/var\(--ui-primary-500,\s*([^)]+)\)/', (string) file_get_contents($hoja), $m);
+            $respaldos = [...$respaldos, ...array_map('trim', $m[1])];
+        }
+
+        $this->assertSame(['#c44000'], array_values(array_unique($respaldos)));
+    }
 }

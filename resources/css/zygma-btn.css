@@ -103,6 +103,127 @@
       color-mix(in srgb, var(--ui-btn-danger-shade, #460c0c) 30%, transparent);
 }
 
+/* Las variantes de estado (DUI-83): la misma forma que el destructivo, con
+ * su rampa. Como él, no salen de `--ui-success`, `--ui-info` ni
+ * `--ui-warning`: esos son para texto, y en oscuro valen colores claros que
+ * con blanco encima no se leen. El respaldo es la rampa del tema claro. */
+.zygma-btn-success {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-success-from, #15803d) 0%,
+    var(--ui-btn-success-to, #0f6630) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen, rgba(255, 255, 255, 0.14)),
+    0 1px 1px 0
+      color-mix(in srgb, var(--ui-btn-success-shade, #052e16) 30%, transparent),
+    0 2px 6px -2px
+      color-mix(in srgb, var(--ui-btn-success-glow, #15803d) 35%, transparent);
+}
+.zygma-btn-success:hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-success-hover-from, #13753a) 0%,
+    var(--ui-btn-success-hover-to, #0d5a2a) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen-hover, rgba(255, 255, 255, 0.2)),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-success-shade, #052e16) 32%, transparent),
+    0 5px 12px -3px
+      color-mix(in srgb, var(--ui-btn-success-glow, #15803d) 45%, transparent);
+}
+.zygma-btn-success:active {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-success-press-from, #106530) 0%,
+    var(--ui-btn-success-press-to, #0c5427) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-success-shade, #052e16) 45%, transparent),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-success-shade, #052e16) 30%, transparent);
+}
+
+.zygma-btn-info {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-info-from, #2f6aa6) 0%,
+    var(--ui-btn-info-to, #24548a) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen, rgba(255, 255, 255, 0.14)),
+    0 1px 1px 0
+      color-mix(in srgb, var(--ui-btn-info-shade, #0f2540) 30%, transparent),
+    0 2px 6px -2px
+      color-mix(in srgb, var(--ui-btn-info-glow, #2f6aa6) 35%, transparent);
+}
+.zygma-btn-info:hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-info-hover-from, #2b629b) 0%,
+    var(--ui-btn-info-hover-to, #1f4b7c) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen-hover, rgba(255, 255, 255, 0.2)),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-info-shade, #0f2540) 32%, transparent),
+    0 5px 12px -3px
+      color-mix(in srgb, var(--ui-btn-info-glow, #2f6aa6) 45%, transparent);
+}
+.zygma-btn-info:active {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-info-press-from, #275a8f) 0%,
+    var(--ui-btn-info-press-to, #1d4673) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-info-shade, #0f2540) 45%, transparent),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-info-shade, #0f2540) 30%, transparent);
+}
+
+.zygma-btn-warning {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-warning-from, #fbbf24) 0%,
+    var(--ui-btn-warning-to, #f59e0b) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen, rgba(255, 255, 255, 0.14)),
+    0 1px 1px 0
+      color-mix(in srgb, var(--ui-btn-warning-shade, #78350f) 30%, transparent),
+    0 2px 6px -2px
+      color-mix(in srgb, var(--ui-btn-warning-glow, #f59e0b) 35%, transparent);
+}
+.zygma-btn-warning:hover {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-warning-hover-from, #fcc94a) 0%,
+    var(--ui-btn-warning-hover-to, #f7a823) 100%
+  );
+  box-shadow:
+    inset 0 1px 0 0 var(--ui-btn-sheen-hover, rgba(255, 255, 255, 0.2)),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-warning-shade, #78350f) 32%, transparent),
+    0 5px 12px -3px
+      color-mix(in srgb, var(--ui-btn-warning-glow, #f59e0b) 45%, transparent);
+}
+.zygma-btn-warning:active {
+  background-image: linear-gradient(
+    180deg,
+    var(--ui-btn-warning-press-from, #f59e0b) 0%,
+    var(--ui-btn-warning-press-to, #e08a06) 100%
+  );
+  box-shadow:
+    inset 0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-warning-shade, #78350f) 45%, transparent),
+    0 1px 2px 0
+      color-mix(in srgb, var(--ui-btn-warning-shade, #78350f) 30%, transparent);
+}
+
 /* Cerrado por una condición: un gris neutro, sin degradado ni halo. Con el
  * relleno a media opacidad el botón se seguía leyendo pulsable, sobre todo en
  * oscuro, donde el naranja apenas se apaga. El texto baja a content-muted,
@@ -114,7 +235,10 @@
  * La especificidad, tres clases, gana al `:hover` y al `:active` de arriba,
  * que también aplican a un botón deshabilitado. */
 .zygma-btn-primary:disabled:not(.zygma-btn-cargando),
-.zygma-btn-danger:disabled:not(.zygma-btn-cargando) {
+.zygma-btn-danger:disabled:not(.zygma-btn-cargando),
+.zygma-btn-success:disabled:not(.zygma-btn-cargando),
+.zygma-btn-info:disabled:not(.zygma-btn-cargando),
+.zygma-btn-warning:disabled:not(.zygma-btn-cargando) {
   background-image: none;
   background-color: var(--ui-panel-alt, #e6e4e1);
   color: var(--ui-content-muted, #4b4a48);
@@ -132,7 +256,10 @@
  * quien pide no ver movimiento no es ninguna de las dos cosas. */
 @media (prefers-reduced-motion: reduce) {
   .zygma-btn-primary:hover,
-  .zygma-btn-danger:hover {
+  .zygma-btn-danger:hover,
+  .zygma-btn-success:hover,
+  .zygma-btn-info:hover,
+  .zygma-btn-warning:hover {
     transform: none;
   }
 }

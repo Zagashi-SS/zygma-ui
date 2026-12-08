@@ -1,0 +1,35 @@
+/* La burbuja de `data-tooltip` (DUI-85). Es un `popover`: la hoja del
+ * navegador la centra con `inset: 0; margin: auto`, y aquí se suelta para
+ * que la coloque el script junto a su ancla. Con los colores del panel,
+ * claro en claro y oscuro en oscuro. */
+.zygma-tooltip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  max-width: min(18rem, calc(100vw - 12px));
+  padding: 4px 8px;
+  border: 1px solid var(--ui-line, #c6c4c1);
+  border-radius: 6px;
+  background: var(--ui-panel, #f7f6f4);
+  color: var(--ui-content, #1c1b1a);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.35;
+  opacity: 0;
+  transform: scale(0.95);
+  transition:
+    opacity 150ms,
+    transform 150ms;
+}
+.zygma-tooltip.is-visible {
+  opacity: 1;
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zygma-tooltip {
+    transition: none;
+    transform: none;
+  }
+}

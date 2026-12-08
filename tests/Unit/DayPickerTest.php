@@ -35,9 +35,9 @@ class DayPickerTest extends TestCase
     {
         $html = Blade::render('<x-zygma-day-picker min="2026-09-01" max="2026-10-02" today="2026-10-02" />');
 
-        $this->assertStringContainsString(e('"min":"2026-09-01"'), $html);
-        $this->assertStringContainsString(e('"max":"2026-10-02"'), $html);
-        $this->assertStringContainsString(e('"today":"2026-10-02"'), $html);
+        $this->assertStringContainsString('"min":"2026-09-01"', $html);
+        $this->assertStringContainsString('"max":"2026-10-02"', $html);
+        $this->assertStringContainsString('"today":"2026-10-02"', $html);
     }
 
     public function test_los_textos_son_del_paquete(): void
@@ -63,9 +63,9 @@ class DayPickerTest extends TestCase
     /** El formato llega al cliente, y uno que no existe cae en el corto. */
     public function test_el_formato_es_corto_o_largo(): void
     {
-        $this->assertStringContainsString(e('"format":"short"'), Blade::render('<x-zygma-day-picker />'));
-        $this->assertStringContainsString(e('"format":"long"'), Blade::render('<x-zygma-day-picker format="long" />'));
-        $this->assertStringContainsString(e('"format":"short"'), Blade::render('<x-zygma-day-picker format="enorme" />'));
+        $this->assertStringContainsString('"format":"short"', Blade::render('<x-zygma-day-picker />'));
+        $this->assertStringContainsString('"format":"long"', Blade::render('<x-zygma-day-picker format="long" />'));
+        $this->assertStringContainsString('"format":"short"', Blade::render('<x-zygma-day-picker format="enorme" />'));
     }
 
     /**

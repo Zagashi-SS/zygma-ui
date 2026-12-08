@@ -25,18 +25,13 @@
 ])
 
 @php
-    $enlace = $attributes->filter(
-        fn ($valor, string $clave): bool => $clave === 'x-model' || $clave === 'wire:model' || str_starts_with($clave, 'wire:model.')
-    );
-    $campoDelModelo = collect($enlace->getAttributes())->except('x-model')->first();
-
-    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
-    // el morph de Livewire tomara el campo por otro y lo reemplazara, y con
-    // `.live` se perdía el foco a media escritura.
-    $uid = $id ?? 'zygma-color-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
-
+    // Enlace, id y error salen de `Support\Campo`, el mismo para todos los campos (DUI-55).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-color', $id, $errors ?? null);
+    $enlace = $pieza->enlace;
+    $uid = $pieza->id;
     $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    $conError = $pieza->error !== null;
+    $describe = $pieza->describe($hint);
 
     $sugeridos = collect($colors)
         ->map(fn ($color): array => is_array($color)
@@ -48,15 +43,13 @@
         ->all();
 @endphp
 
-@once('zygma-ui.input-styles')
-    <style>{!! app('zygma-ui.input-styles') !!}</style>
-@endonce
-@once('zygma-ui.color')
+@include('zygma-ui::parts.hojas.input')
+@assets
     <script>{!! app('zygma-ui.color') !!}</script>
-@endonce
+@endassets
 
 <div
-    {{ $attributes->only('class')->class(['w-full']) }}
+    {{ $attributes->only('class')->class(['w-full' => ! preg_match('/(^|\s)!?w-/', (string) $attributes->get('class'))]) }}
     x-data="zygmaColor"
     x-modelable="model"
     {{ $enlace }}
@@ -92,7 +85,7 @@
                     class="absolute inset-0 size-full cursor-pointer opacity-0"
                     :value="swatch ?? '#000000'"
                     x-on:input="pick($event.target.value)"
-                    @disabled($attributes->has('disabled'))
+                    @disabled($attributes->get('disabled'))
                 >
             </span>
 
@@ -106,7 +99,7 @@
                 spellcheck="false"
                 maxlength="7"
                 {{ $attributes->except(['class', ...array_keys($enlace->getAttributes())])->merge(['placeholder' => $placeholder])->class('zygma-campo h-[34px] w-full rounded-none bg-transparent px-3 font-mono text-base sm:text-sm text-content placeholder:text-content-subtle focus:outline-none disabled:cursor-not-allowed disabled:opacity-60') }}
-                @if ($conError) aria-invalid="true" @endif
+                @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif
             >
         </div>
     @endunless
@@ -127,6 +120,7 @@
                         :checked="isChosen(@js($color['value']))"
                         x-on:change="pick($event.target.value)"
                         aria-label="{{ $color['label'] }}"
+                        @disabled($attributes->get('disabled'))
                     >
                     {{-- Lo elegido se marca con un anillo del color del texto
                          y no de la marca: un anillo naranja alrededor de una
@@ -141,13 +135,5 @@
         </div>
     @endif
 
-    @if ($campoDelModelo)
-        @error($campoDelModelo)
-            <p class="mt-1.5 text-xs text-danger">{{ $message }}</p>
-        @enderror
-    @endif
-
-    @if ($hint)
-        <p class="mt-1.5 text-xs text-content-muted">{{ $hint }}</p>
-    @endif
+    @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
 </div>

@@ -28,7 +28,8 @@
     // matte, o uno de los materiales: metal, chrome, glass, holo, carbon,
     // paper, noir. Metal y cromo son shaders WebGL con fallback en CSS.
     'finish' => 'matte',
-    // light | dark. Sin valor, se deduce de la luminancia del color.
+    // light | dark. Sin valor, se deduce de la luminancia del color si es
+    // hex; con otro valor (`var()`, `oklch()`, un nombre) va claro.
     'tone' => null,
     // Red de pago, como marca de texto: sin logotipos ajenos.
     'network' => null,
@@ -54,7 +55,21 @@
     $velo = $light
         ? 'linear-gradient(to top, rgb(0 0 0 / 0.42), transparent 55%)'
         : 'linear-gradient(to top, rgb(255 255 255 / 0.22), transparent 55%)';
-    $gid = 'zygma-chip-'.uniqid();
+    // Los degradados del chip, con un id por tarjeta para que no se resuelvan
+    // contra los de otra. Sale de los datos y no del reloj, para que cada
+    // render dé el mismo HTML. ponytail: dos tarjetas idénticas comparten id,
+    // y solo estorba si la primera está oculta.
+    $gid = 'zygma-chip-'.hash('crc32b', json_encode([$bank, $last4, $holder, $expires, $network]));
+
+    // Con `role="img"` los hijos no se exponen: el nombre lleva todo lo que
+    // se pinta, y sin nada que decir no hay imagen.
+    $nombre = implode(' · ', array_filter([
+        $bank,
+        $network,
+        filled($last4) ? "•••• {$last4}" : null,
+        $holder,
+        filled($expires) ? __('zygma-ui::card.valid_thru').' '.$expires : null,
+    ], 'filled'));
 
     $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $finish : null;
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
@@ -72,8 +87,7 @@
             box-shadow: 0 1.4cqw 3.2cqw -1.4cqw rgb(0 0 0 / 0.45), inset 0 0.15cqw 0 rgb(255 255 255 / 0.18);
             {{ $font ? "font-family: {$font};" : '' }}
         "
-        role="img"
-        aria-label="{{ implode(' •••• ', array_filter([$bank, $last4])) }}"
+        @if ($nombre) role="img" aria-label="{{ $nombre }}" @endif
     >
         @if ($material)
             @include('zygma-ui::parts.material', ['shader' => $shader, 'seed' => crc32((string) ($bank.$last4)) % 1000 / 100])

@@ -55,9 +55,9 @@
     `sin-silueta`. Es lo que permite saber por qué no se mueve sin abrir el
     depurador.
 --}}
-@once
+@assets
     <script>{!! app('zygma-ui.matrix') !!}</script>
-@endonce
+@endassets
 
 <canvas
     {{ $attributes->merge(['class' => 'pointer-events-none absolute inset-0 h-full w-full']) }}

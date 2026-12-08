@@ -5,6 +5,10 @@
     `mono` para lo que se compara —una IP, un hash—; `muted` para lo que
     falta, como una ubicación que sólo existe en producción; `wide` para que
     una celda ocupe su fila.
+
+    Los bordes de fuera llevan la sangría de la sección (`--zygma-gutter`), y
+    la columna de los nombres mide lo que pida la sección más esa sangría y
+    el hueco de en medio.
 --}}
 @aware(['layout' => 'rows'])
 
@@ -26,13 +30,13 @@
 @endphp
 
 @if ($layout === 'cells')
-    <div {{ $attributes->class(['bg-panel px-3 py-2', 'col-span-2' => $wide]) }}>
+    <div {{ $attributes->class(['bg-panel px-(--zygma-gutter,0.75rem) py-2', 'col-span-2' => $wide]) }}>
         <dt class="text-xs leading-5 text-content-subtle">{{ $label }}</dt>
         <dd @class(array_merge($valor, ['flex flex-wrap items-center gap-x-2 gap-y-1']))>{{ $slot }}</dd>
     </div>
 @else
-    <div {{ $attributes->class('grid grid-cols-[6.5rem_minmax(0,1fr)] border-b border-line') }}>
-        <dt class="border-r border-line px-3 py-2 text-xs leading-5 text-content-subtle">{{ $label }}</dt>
-        <dd @class(array_merge($valor, ['flex flex-wrap items-center gap-x-2 gap-y-1 px-3 py-2']))>{{ $slot }}</dd>
+    <div {{ $attributes->class('grid grid-cols-[calc(var(--zygma-inspector-label,5rem)_+_var(--zygma-gutter,0.75rem)_+_0.75rem)_minmax(0,1fr)] border-b border-line') }}>
+        <dt class="border-r border-line py-2 pr-3 pl-(--zygma-gutter,0.75rem) text-xs leading-5 text-content-subtle">{{ $label }}</dt>
+        <dd @class(array_merge($valor, ['flex flex-wrap items-center gap-x-2 gap-y-1 py-2 pr-(--zygma-gutter,0.75rem) pl-3']))>{{ $slot }}</dd>
     </div>
 @endif

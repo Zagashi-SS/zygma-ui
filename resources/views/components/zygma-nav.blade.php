@@ -47,10 +47,12 @@
          componente Livewire cuya vista sea solo esta barra reventaría con
          MultipleRootElementsDetectedException. Una barra de navegación es
          justo lo que alguien monta como nodo único de un componente. --}}
-    @once
+    @assets
         <style>{!! app('zygma-ui.nav-styles') !!}</style>
+    @endassets
+    @assets
         <script>{!! app('zygma-ui.nav') !!}</script>
-    @endonce
+    @endassets
 
     <ul x-ref="barra" class="relative flex list-none items-center gap-1">
 

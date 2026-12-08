@@ -10,9 +10,9 @@
 ])
 
 <section {{ $attributes->class('zygma-rail-seccion') }}>
-    @once
+    @assets
         <style>{!! app('zygma-ui.rail-styles') !!}</style>
-    @endonce
+    @endassets
 
     <div class="zygma-rail-titulo">
         @isset($icon){{ $icon }}@endisset

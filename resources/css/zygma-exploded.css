@@ -200,4 +200,7 @@
   .zygma-ex .zygma-ex-label {
     opacity: 1;
   }
+  .zygma-ex .zygma-ex-layer:not(:first-child) .zygma-ex-copy {
+    opacity: 0.86;
+  }
 }

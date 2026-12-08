@@ -8,7 +8,7 @@
  * `color-mix` cae al valor de respaldo que lleva al lado.
  *
  * Contrato: --ui-panel, --ui-panel-grad-amber, --ui-option-active,
- * --ui-primary-500 y --ui-danger.
+ * --ui-primary-500, --ui-danger, --ui-content y --ui-content-muted.
  */
 
 /* El brillo de esquina del campo cerrado, el mismo que llevan los demás
@@ -48,16 +48,16 @@
 .zygma-select-option-chosen {
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--ui-primary-500, #e85002) 18%, transparent) 0%,
-        color-mix(in srgb, var(--ui-primary-500, #e85002) 6%, transparent) 100%
+        color-mix(in srgb, var(--ui-primary-500, #c44000) 18%, transparent) 0%,
+        color-mix(in srgb, var(--ui-primary-500, #c44000) 6%, transparent) 100%
     );
 }
 
 .zygma-select-option-chosen:hover {
     background: linear-gradient(
         90deg,
-        color-mix(in srgb, var(--ui-primary-500, #e85002) 24%, transparent) 0%,
-        color-mix(in srgb, var(--ui-primary-500, #e85002) 10%, transparent) 100%
+        color-mix(in srgb, var(--ui-primary-500, #c44000) 24%, transparent) 0%,
+        color-mix(in srgb, var(--ui-primary-500, #c44000) 10%, transparent) 100%
     );
 }
 
@@ -84,4 +84,37 @@
     mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E");
     mask-repeat: no-repeat;
     mask-size: contain;
+}
+
+/* La acción del pie (DUI-71): un botón o un enlace sin clases toma la forma
+   de una fila de la lista, con el realce de la fila bajo el puntero. Vive en
+   `@layer components` para que cualquier utilidad de quien la escribe gane:
+   sin la capa, esta hoja se inyecta en el cuerpo, después del bundle, y
+   pisaría sus clases. */
+@layer components {
+    .zygma-select-accion :where(button, a) {
+        display: flex;
+        width: 100%;
+        align-items: center;
+        gap: 0.625rem;
+        border-radius: 0.375rem;
+        padding: 0.5rem 0.625rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+        text-align: start;
+        color: var(--ui-content-muted, #4b4a48);
+        cursor: pointer;
+        transition: background-color 150ms, color 150ms;
+    }
+
+    .zygma-select-accion :where(button, a):hover,
+    .zygma-select-accion :where(button, a):focus-visible {
+        background-color: var(--ui-option-active, rgba(0, 0, 0, 0.06));
+        color: var(--ui-content, #1c1b1a);
+    }
+
+    .zygma-select-accion :where(button, a):focus-visible {
+        outline: 2px solid var(--ui-primary-500, #c44000);
+        outline-offset: -2px;
+    }
 }

@@ -6,6 +6,9 @@ namespace Zygma\Ui\Tests\Unit;
 
 use Zygma\Ui\Tests\TestCase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 
 /**
  * `<x-zygma-select>` se comprueba por lo que renderiza: cómo aplana el
@@ -40,6 +43,19 @@ class SelectTest extends TestCase
         $this->assertStringContainsString('role="listbox"', $html);
         $this->assertStringContainsString('aria-haspopup="listbox"', $html);
         $this->assertStringContainsString('Banco', $html);
+    }
+
+    /**
+     * En una barra no cabe el rótulo, y el nombre llega con `aria-label` o
+     * `aria-labelledby`. Va al combobox, que es lo que el lector de pantalla
+     * enfoca: en la raíz no nombra nada, y el campo se anunciaba por su
+     * placeholder.
+     */
+    public function test_el_nombre_sin_rotulo_llega_al_combobox(): void
+    {
+        $this->assertMatchesRegularExpression('/<button[^>]*role="combobox"[^>]*aria-label="Persona"/', $this->render('<x-zygma-select aria-label="Persona" :options="[]" />'));
+        $this->assertMatchesRegularExpression('/<button[^>]*role="combobox"[^>]*aria-labelledby="filtros"/', $this->render('<x-zygma-select aria-labelledby="filtros" :options="[]" />'));
+        $this->assertDoesNotMatchRegularExpression('/<div wire:ignore.self[^>]*aria-label/', $this->render('<x-zygma-select aria-label="Persona" :options="[]" />'));
     }
 
     /**
@@ -212,6 +228,22 @@ class SelectTest extends TestCase
     }
 
     /**
+     * La descripción de una opción viaja en el catálogo y sale bajo el rótulo
+     * con `x-text`, no con `x-html` como el icono: viene de la base, de lo que
+     * escribió alguien, y no puede abrir marcado.
+     */
+    public function test_cada_opcion_puede_traer_su_descripcion_como_texto(): void
+    {
+        $html = $this->render('<x-zygma-select :options="$options" />', ['options' => [
+            ['value' => 'tasa', 'label' => 'Tasa', 'description' => 'Interés anual <b>fijo</b>'],
+        ]]);
+
+        $this->assertSame('Interés anual <b>fijo</b>', $this->optionsOf($html)[0]['description']);
+        $this->assertMatchesRegularExpression('/<span x-show="item\.description" class="[^"]*text-xs[^"]*" x-text="item\.description"><\/span>/', $html);
+        $this->assertStringNotContainsString('x-html="item.description"', $html);
+    }
+
+    /**
      * Deshabilitado, el disparador es un `<button disabled>` nativo: no recibe
      * el clic ni el foco, así que tampoco las flechas ni Enter. Y no ofrece
      * vaciarlo: un campo bloqueado no se cambia, tampoco a nada.
@@ -317,5 +349,78 @@ class SelectTest extends TestCase
     {
         $this->assertStringContainsString('id="zygma-select-formaccount-btn"', Blade::render('<x-zygma-select wire:model.live="form.account" />'));
         $this->assertStringContainsString('id="zygma-select-formaccount-btn"', Blade::render('<x-zygma-select wire:model.live="form.account" />'));
+    }
+
+    /** `$errors` lo comparte un middleware con `View::share`; se imita igual. */
+    private function conError(string $campo, string $blade): string
+    {
+        $bolsa = new ViewErrorBag;
+        $bolsa->put('default', new MessageBag([$campo => ['Elige un estado.']]));
+
+        View::share('errors', $bolsa);
+
+        try {
+            return $this->render($blade);
+        } finally {
+            View::share('errors', new ViewErrorBag);
+        }
+    }
+
+    /**
+     * En Livewire 4 encadenar modificadores es lo normal. Buscar el enlace por
+     * nombre exacto lo dejaba fuera: el campo quedaba sin enlazar y con un id
+     * al azar.
+     */
+    public function test_un_wire_model_con_modificadores_encadenados_llega_al_enlace(): void
+    {
+        $html = $this->render('<x-zygma-select wire:model.live.debounce.300ms="filtro" />');
+
+        $this->assertStringContainsString('wire:model.live.debounce.300ms="filtro"', $html);
+        $this->assertStringContainsString('id="zygma-select-filtro-btn"', $html);
+        $this->assertStringContainsString('Elige un estado.', $this->conError('filtro', '<x-zygma-select wire:model.live.debounce.300ms="filtro" />'));
+    }
+
+    /** Con `x-model` no hay nombre de dato: un error de otro campo no es suyo. */
+    public function test_con_x_model_no_pinta_el_error_de_otro_campo(): void
+    {
+        $this->assertStringNotContainsString('Elige un estado.', $this->conError('otro', '<x-zygma-select x-model="borrador" />'));
+    }
+
+    /**
+     * La acción del pie (DUI-71) va dentro del panel y después del listbox:
+     * dentro, para leer `search` y viajar con el panel al `body`; después,
+     * para no ser una opción que se marque o que la búsqueda esconda.
+     */
+    public function test_la_accion_va_en_el_panel_despues_de_la_lista(): void
+    {
+        $html = preg_replace('/<style[^>]*>.*?<\/style>/s', '', $this->render(<<<'BLADE'
+            <x-zygma-select :options="[]" searchable>
+                <x-slot:action><button type="button">Agregar un parentesco</button></x-slot:action>
+            </x-zygma-select>
+            BLADE));
+
+        $lista = strpos($html, '</ul>', strpos($html, 'role="listbox"'));
+        $accion = strpos($html, 'x-ref="accion"');
+
+        $this->assertNotFalse($accion);
+        $this->assertGreaterThan(strpos($html, 'x-ref="panel"'), $lista);
+        $this->assertGreaterThan($lista, $accion);
+        // Antes de los chips de lo elegido, lo primero que va fuera del panel.
+        $this->assertLessThan(strpos($html, 'x-show="multiple && count"'), $accion);
+        $this->assertStringContainsString('Agregar un parentesco', substr($html, $accion));
+    }
+
+    public function test_sin_accion_no_hay_pie(): void
+    {
+        $this->assertStringNotContainsString('x-ref="accion"', $this->render('<x-zygma-select :options="[]" />'));
+    }
+
+    /**
+     * Las opciones salen del orden de Tab: se recorren con las flechas, y Tab
+     * salta del buscador a la acción sin pasar por cada una.
+     */
+    public function test_las_opciones_no_entran_en_el_orden_de_tab(): void
+    {
+        $this->assertMatchesRegularExpression('/role="option"\s+tabindex="-1"/', $this->render('<x-zygma-select :options="[]" />'));
     }
 }

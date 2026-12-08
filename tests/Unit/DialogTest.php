@@ -341,4 +341,18 @@ class DialogTest extends TestCase
     {
         return (string) preg_replace('/<style[^>]*>.*?<\/style>/s', '', $html);
     }
+
+    /**
+     * La vuelta de luz es opcional: sin `sweep` no hay ni filete ni halo, y
+     * con él los dos llevan el tono del diálogo.
+     */
+    public function test_la_vuelta_de_luz_solo_con_sweep(): void
+    {
+        $sin = (string) preg_replace('/<style[^>]*>.*?<\/style>/s', '', $this->render('<x-zygma-dialog :open="true" title="Hola"><x-slot:footer>pie</x-slot:footer>cuerpo</x-zygma-dialog>'));
+        $con = (string) preg_replace('/<style[^>]*>.*?<\/style>/s', '', $this->render('<x-zygma-dialog :open="true" sweep tone="warning" title="Hola"><x-slot:footer>pie</x-slot:footer>cuerpo</x-zygma-dialog>'));
+
+        $this->assertStringNotContainsString('zygma-dialog-sweep', $sin);
+        $this->assertStringContainsString('class="zygma-dialog-sweep"', $con);
+        $this->assertSame(2, substr_count($con, '--zygma-dialog-tono: var(--ui-warning)'));
+    }
 }

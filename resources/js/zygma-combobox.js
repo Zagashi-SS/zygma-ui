@@ -23,47 +23,76 @@
   // "3" son la misma.
   const same = (a, b) => a != null && b != null && String(a) === String(b);
 
-  // Las opciones de `options-from` llegan como las de `options`, sueltas o
-  // en grupos: se aplanan aquí como el PHP aplana las del `<script>`.
+  // Una tecla a media composición (IME) es del IME: Enter confirma el
+  // carácter, Escape lo descarta y las flechas recorren los candidatos.
+  const composing = (e) => e?.isComposing || e?.keyCode === 229;
+
+  // Las opciones de `options-from` y las del servidor llegan como las de
+  // `options`, sueltas o en grupos: se aplanan aquí como el PHP aplana las del
+  // `<script>`. Una suelta conserva el grupo que ya traiga.
   const flatten = (list) =>
     list.flatMap((o) =>
       o.options
         ? o.options.map((child) => ({ ...child, group: o.label }))
-        : [{ ...o, group: null }],
+        : [{ group: null, ...o }],
     );
 
   function register(Alpine) {
     if (Alpine.__zygmaCombobox) return;
     Alpine.__zygmaCombobox = true;
 
-    Alpine.data("zygmaCombobox", ({ query = null, options = undefined }) => ({
+    Alpine.data("zygmaCombobox", ({ query = null, options = undefined, searchUsing = null, limit = 100 }) => ({
       model: null,
       text: "",
       typed: false,
+      // El cursor lo colocó quien escribe —flechas, Inicio, Fin, un clic—:
+      // lo que teclee va donde lo puso, ya no reemplaza lo elegido.
+      placed: false,
       // Se movió el resaltado con las flechas: para Tab vale como teclear.
       moved: false,
       open: false,
       active: -1,
       options: [],
+      // Lo que enseña la lista. Es un dato y no un getter: el rótulo de cada
+      // grupo mira a la opción de antes, y un getter volvía a filtrar en cada
+      // acceso —2 000 opciones en grupos tardaban segundos por tecla—.
+      visible: [],
+      // Las filas que se pintan: lo demás se cuenta debajo (DUI-64).
+      limit,
+
+      // Con `searchUsing` las opciones las da el servidor (DUI-64): `results`
+      // es la última respuesta y `resultsFor`, lo que se pidió; `picked`
+      // recuerda lo elegido de respuestas anteriores, para seguir poniéndole
+      // nombre. Solo vale la última respuesta (`turn`).
+      results: [],
+      resultsFor: null,
+      picked: {},
+      loading: false,
+      turn: 0,
+      timer: null,
+      pending: null,
 
       /**
        * El catálogo va en un `<script>` hijo y no en el `x-data`, por lo mismo
        * que en el select (DUI-18): si cambia entre renders, un `x-data` nuevo
-       * reiniciaría el componente y el `x-modelable` subiría un null.
+       * reiniciaría el componente y el `x-modelable` subiría un null. Lo pinta
+       * `ConfigEnScript` (DUI-61); el observador es propio porque un catálogo
+       * nuevo no basta con leerlo: rehace la lista y el texto.
        */
       init() {
         // Con `options-from`, las de la fila, una vez: un valor nuevo trae un
         // editor nuevo (DUI-40).
         if (options !== undefined) {
-          this.options = flatten(options);
+          this.load(flatten(options));
           this.reset();
         } else {
           const source = this.$el.querySelector(
-            ":scope > script[data-zygma-combobox-options]",
+            ":scope > script[data-zygma-cfg]",
           );
           const read = () => {
-            this.options = JSON.parse(source.textContent);
-            if (!this.typed) this.reset();
+            this.load(JSON.parse(source.textContent));
+            if (this.typed) this.filter();
+            else this.reset();
           };
           read();
           new MutationObserver(read).observe(source, {
@@ -87,20 +116,120 @@
         if (query != null && query !== "") {
           this.text = String(query);
           this.typed = true;
+          this.filter();
         }
+      },
+
+      /**
+       * Cada opción se pliega una vez, al llegar, y no en cada tecla: el label
+       * y la descripción, que también se busca, como en el autocompletado.
+       */
+      prepare(list) {
+        return list.map((o) => ({
+          ...o,
+          folded: fold([o.label, o.description].filter(Boolean).join(" ")),
+        }));
+      },
+
+      load(list) {
+        this.options = this.prepare(list);
+      },
+
+      /**
+       * Con el servidor, lo que trajo ya casa con lo que se pidió: volver a
+       * filtrar escondería lo que casó por algo que no se ve, como el código
+       * de un banco. Mientras llega la respuesta a lo último tecleado, se afina
+       * en el cliente lo que hay, para que Tab no elija de una lista vieja.
+       */
+      filter() {
+        const q = this.typed ? fold(this.text.trim()) : "";
+        const pool = searchUsing ? this.results : this.options;
+        const fresh = searchUsing && fold((this.resultsFor ?? "").trim()) === q;
+        this.visible = q && !fresh ? pool.filter((o) => o.folded.includes(q)) : pool;
+      },
+
+      /** La opción de un valor: del catálogo, de lo elegido antes o de la última respuesta. */
+      find(value) {
+        return (
+          this.options.find((o) => same(o.value, value)) ??
+          this.picked[String(value)] ??
+          this.results.find((o) => same(o.value, value))
+        );
       },
 
       /** El campo vuelve a enseñar lo elegido y la lista deja de filtrar. */
       reset() {
-        this.text =
-          this.options.find((o) => same(o.value, this.model))?.label ?? "";
+        this.text = this.find(this.model)?.label ?? "";
         this.typed = false;
+        this.placed = false;
+        this.filter();
       },
 
-      get visible() {
-        const q = this.typed ? fold(this.text.trim()) : "";
-        if (!q) return this.options;
-        return this.options.filter((o) => fold(o.label).includes(q));
+      /** La primera que se puede elegir: las `disabled` no se resaltan. */
+      first() {
+        const n = Math.min(this.visible.length, this.limit);
+        for (let i = 0; i < n; i++) if (!this.visible[i].disabled) return i;
+        return -1;
+      },
+
+      /**
+       * Pide al componente de Livewire las opciones que casan con `term`. Una
+       * respuesta lenta que llega después de otra más nueva no pisa la lista.
+       */
+      fetch(term) {
+        clearTimeout(this.timer);
+        this.timer = null;
+        const turn = ++this.turn;
+        this.loading = true;
+        this.pending = this.$wire
+          .$call(searchUsing, term.trim())
+          .then((found) => {
+            if (turn !== this.turn) return;
+            this.results = this.prepare(flatten(Array.isArray(found) ? found : []));
+            this.resultsFor = term;
+            this.filter();
+            if (this.open)
+              this.active = this.typed
+                ? this.first()
+                : this.visible.findIndex((o) => this.isChosen(o.value));
+          })
+          .finally(() => {
+            if (turn === this.turn) this.loading = false;
+          });
+        return this.pending;
+      },
+
+      /** Entre teclas, 250 ms: no se pregunta al servidor por cada letra. */
+      schedule() {
+        clearTimeout(this.timer);
+        this.timer = setTimeout(() => this.fetch(this.text), 250);
+      },
+
+      /** Lo que falte por llegar del servidor: la espera, o la respuesta en camino. */
+      settle() {
+        if (this.timer) return this.fetch(this.text);
+        return this.pending ?? Promise.resolve();
+      },
+
+      /** «Escribe para buscar»: el servidor no dio nada sin un término. */
+      get waiting() {
+        return !!searchUsing && !this.loading && !this.typed && !this.results.length;
+      },
+
+      /** Las teclas que mueven el cursor: desde ahí, se edita lo que hay. */
+      place(event) {
+        if (["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key))
+          this.placed = true;
+      },
+
+      /** Lo que llegó vacío vuelve vacío: `''` o `null`, como al limpiar el select. */
+      empty() {
+        return typeof this.model === "string" ? "" : null;
+      },
+
+      /** Se tecleó y se borró todo: elegir es dejar la celda sin valor. */
+      erased() {
+        return this.typed && this.text.trim() === "";
       },
 
       isChosen(value) {
@@ -115,13 +244,18 @@
       openPanel() {
         if (this.open) return;
         this.open = true;
-        if (this.typed) this.active = this.visible.length ? 0 : -1;
+        if (this.typed) this.active = this.first();
         else this.highlight();
+        if (searchUsing) this.fetch(this.typed ? this.text : "");
       },
 
       highlight() {
         this.active = this.visible.findIndex((o) => this.isChosen(o.value));
-        this.$nextTick(() => this.$refs.campo.select());
+        // Si ya se tecleó o se movió el cursor, la selección llega tarde y se
+        // comería lo escrito.
+        this.$nextTick(
+          () => this.typed || this.placed || this.$refs.campo.select(),
+        );
       },
 
       close() {
@@ -133,27 +267,36 @@
       /**
        * La primera tecla sobre lo elegido lo reemplaza, como en Excel. No
        * basta con el texto seleccionado al abrir: esa selección llega un
-       * tick después, y quien teclea al llegar escribía «BBVAn».
+       * tick después, y quien teclea al llegar escribía «BBVAn». Si ya movió
+       * el cursor, lo tecleado va donde lo puso: «BBVA», Fin y «x» es «BBVAx».
        */
       input(event) {
-        if (!this.typed && event?.inputType === "insertText")
-          this.text = event.data;
+        if (!this.typed && !this.placed) {
+          // Borrar al llegar borra lo elegido entero, como con la selección puesta.
+          if (event?.inputType === "insertText") this.text = event.data;
+          else if (event?.inputType?.startsWith("delete")) this.text = "";
+        }
         this.typed = true;
+        this.filter();
         this.open = true;
-        this.active = this.visible.length ? 0 : -1;
+        this.active = this.erased() ? -1 : this.first();
+        if (searchUsing) this.schedule();
       },
 
-      move(delta) {
+      move(delta, event) {
+        if (composing(event)) return;
+        event?.preventDefault();
         if (!this.open) return this.openPanel();
-        const n = this.visible.length;
-        if (!n) return;
+        const n = Math.min(this.visible.length, this.limit);
+        // Las `disabled` se saltan; si no queda ninguna que elegir, nada.
+        let i = this.active;
+        for (let k = 0; k < n; k++) {
+          i = i < 0 ? (delta > 0 ? 0 : n - 1) : (i + delta + n) % n;
+          if (!this.visible[i].disabled) break;
+        }
+        if (!n || this.visible[i].disabled) return;
         this.moved = true;
-        this.active =
-          this.active < 0
-            ? delta > 0
-              ? 0
-              : n - 1
-            : (this.active + delta + n) % n;
+        this.active = i;
         this.$nextTick(() =>
           this.$refs.list
             .querySelectorAll('[role="option"]')
@@ -163,7 +306,8 @@
 
       pick(index) {
         const item = this.visible[index];
-        if (!item) return;
+        if (!item || item.disabled) return;
+        if (searchUsing) this.picked[String(item.value)] = item;
         this.model = item.value;
         this.reset();
         this.close();
@@ -176,14 +320,45 @@
        * Enter nativo no sigue, para que nadie guarde el valor de antes. Es el
        * mismo aviso que el de la fecha de celda (DUI-38).
        *
-       * Sin una resaltada no elige nada y lo tecleado se descarta. El envío
-       * del formulario no se corta: solo se previene al elegir.
+       * Sin una resaltada no elige nada y lo tecleado se descarta, salvo que
+       * se haya borrado todo: eso vacía el campo, que no tiene otra forma de
+       * vaciarse. El envío del formulario no se corta: solo se previene al
+       * elegir, y vaciar es elegir.
+       *
+       * Con el servidor, Enter espera la respuesta a lo último tecleado
+       * (DUI-64): en captura se teclea «bbv» y Enter de corrido. Sin
+       * resultados y con el hueco `empty`, pulsa su primer botón: «crear este
+       * banco» se alcanza con el teclado.
        */
       enter(event) {
         event.stopPropagation();
+        if (composing(event)) return;
+        if (searchUsing && (this.timer || this.loading)) {
+          event.preventDefault();
+          this.settle().then(() => this.decide(event));
+          return;
+        }
+        this.decide(event);
+      },
+
+      decide(event) {
+        const accion =
+          this.open && this.typed && !this.erased() && !this.visible.length
+            ? this.$refs.vacio?.querySelector("button")
+            : null;
+        if (accion) {
+          event.preventDefault();
+          accion.click();
+          return;
+        }
         if (this.open && this.active >= 0) {
           event.preventDefault();
           this.pick(this.active);
+        } else if (this.erased()) {
+          event.preventDefault();
+          this.model = this.empty();
+          this.reset();
+          this.close();
         } else {
           this.close();
           this.reset();
@@ -193,7 +368,13 @@
           root.dispatchEvent(
             new CustomEvent("zygma-cell-enter", {
               bubbles: true,
-              detail: { value: this.model },
+              // Los modificadores, que el `CustomEvent` no lleva: con Ctrl, la
+              // celda guarda y pide fila.
+              detail: {
+                value: this.model,
+                ctrlKey: event.ctrlKey,
+                metaKey: event.metaKey,
+              },
             }),
           ),
         );
@@ -208,7 +389,10 @@
       tab() {
         if (this.open && (this.typed || this.moved) && this.active >= 0)
           this.pick(this.active);
-        else this.reset();
+        else if (this.erased()) {
+          this.model = this.empty();
+          this.reset();
+        } else this.reset();
         this.close();
       },
 
@@ -218,6 +402,7 @@
        * celda deshace, un diálogo se cierra (DUI-33).
        */
       escape(event) {
+        if (composing(event)) return event.stopPropagation();
         if (!this.open) return;
         event.stopPropagation();
         this.close();

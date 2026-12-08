@@ -23,6 +23,7 @@ return [
         'in_4_weeks' => 'En 4 semanas',
     ],
     'choose' => 'Elegir fecha',
+    'day' => ':n día',
     'days' => ':n días',
     'custom' => 'Fecha personalizada',
     'other_days' => 'Otro número de días',

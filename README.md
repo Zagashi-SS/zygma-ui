@@ -58,7 +58,7 @@ al instante sin reinstalar nada.
 **3 · El escaneo de Tailwind**, en `resources/css/app.css`:
 
 ```css
-@source '../../vendor/zygma/zygma-ui/resources/views/**/*.blade.php';
+@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
 ```
 
 Sin esa línea las utilidades que usan los componentes no se generan y todo
@@ -89,23 +89,35 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | `<x-zygma-pass.back>` | Reverso del pase: la marca al centro sobre el mismo material                                               |
 | `<x-zygma-scene>`     | Escenario 3D en CSS: anverso, reverso, canto con grosor, giro y reflejo                                    |
 | `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos, con `size="sm"` mide 32 px                                     |
+| `<x-zygma-number>`    | Un número ya decidido: entero, decimal o porcentaje. Enseña «1,250.5» y por `wire:model` viaja el número, o null |
+| `<x-zygma-phone>`     | Un teléfono con su lada: bandera y código al principio y la máscara de su país, de cualquier país. Viaja como `+525512345678` y se valida con `Rules\Telefono` |
+| `<x-zygma-country>`   | Elegir un país entre los 249 de ISO, con su bandera, búsqueda y Latinoamérica primero. Viaja el código: `MX` |
+| `<x-zygma-date>`      | La fecha de un formulario, en vez de `type="date"`: se teclea por secciones o se elige en el mes, con su rótulo, su error y su pista. El día en ISO viaja por `wire:model` |
 | `<x-zygma-date-filter>` | Filtro de fecha como chip: campo, operador y valor, con atajos por prop. El rango `from`/`to` en ISO viaja por `wire:model` |
 | `<x-zygma-day-picker>` | Un solo día en una pieza: ‹ día ›, corto o largo y de ancho fijo, con `min`/`max` y un panel con Hoy, Ayer y otro día. El día en ISO viaja por `wire:model` |
-| `<x-zygma-select>`    | Desplegable: uno o varios de un catálogo, con búsqueda, grupos y teclado; con `size="sm"` mide 32 px                                   |
+| `<x-zygma-select>`    | Desplegable: uno o varios de un catálogo, con búsqueda, grupos, teclado y una acción al pie; con `size="sm"` mide 32 px                |
 | `<x-zygma-fold>`      | El mismo catálogo sin flotar: la lista se abre dentro del padre, con alto fijo por `rows`                  |
 | `<x-zygma-avatar>`    | La cara de alguien: retrato, logotipo, icono o la inicial. Redonda para personas, cuadrada para marcas       |
 | `<x-zygma-roster>`    | Elegir de una lista con cara: retrato, nombre y la línea que lo sitúa. Radios nativos, con búsqueda y grupos |
-| `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones                                     |
-| `<x-zygma-slide>`     | Panel lateral: el diálogo anclado a un costado y a todo el alto, con el cuerpo desplazable por dentro |
-| `<x-zygma-btn>`       | Botón con relieve en cuatro variantes (primary, secondary, danger, ghost), icono por slot y estado de carga |
+| `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones; con `sweep`, una vuelta de luz al abrirse |
+| `<x-zygma-delete>`    | La confirmación de eliminar: el desenlace en el tono (para siempre o a la papelera), el registro con su forma, las viñetas y la palabra que habilita el botón |
+| `<x-zygma-slide>`     | Panel lateral: el diálogo anclado a un costado y a todo el alto, con el cuerpo desplazable por dentro; con `flush`, a sangre, para las secciones del inspector |
+| `<x-zygma-toast>`     | El aviso que confirma sin interrumpir: una pila arriba a la derecha, lanzada con el trait `Toasts` o con el evento `zygma-toast`, y sus recientes, que abre `<x-zygma-toast-trigger>` en la barra |
+| `<x-zygma-dialogs>`   | El diálogo que pide una respuesta, una vez en el layout: se lanza con el trait `Dialogs`, con la API del de TallStackUI, y pinta el texto sin marcado |
+| `<x-zygma-tooltips>` y `<x-zygma-tooltip>` | La burbuja de `data-tooltip`, una vez en el layout: con el puntero, el foco del teclado y Escape, y nombre o descripción para el lector; y el «?» junto a un rótulo, que un toque deja abierto |
+| `<x-zygma-palette>`   | La búsqueda de Ctrl K, una vez en el layout: índice en el navegador, texto en el servidor y respuesta de IA con fuentes. La abre `<x-zygma-palette-trigger>` |
+| `<x-zygma-btn>`       | Botón con relieve: primary, secondary, danger y ghost, más success, info y warning para una acción que significa algo; icono por slot y estado de carga |
 | `<x-zygma-flow>`      | Visor de flujos: dos listas de PHP —nodos y aristas— y el diagrama sale colocado, con pan y zoom           |
 | `<x-zygma-tile>`      | Distintivo de tono: icono centrado en una caja teñida por lo que significa, con halo y latido opcionales   |
 | `<x-zygma-badge>`     | Insignia junto a un dato: categórica, estado con punto o excepcional con fondo, e icono en lugar del punto |
+| `<x-zygma-switch>`    | Interruptor de un estado que se aplica al pulsar, o de un formulario con `wire:model`: riel y perilla con degradado, un rótulo por estado, `color` (ámbar, morado, cyan), `locked` con su motivo y `cell`, la celda entera de una hoja como botón de encendido |
 | `<x-zygma-panel>`     | Panel de contenido: marco, con cabecera y pie opcionales. Sin relleno por defecto                          |
 | `<x-zygma-stat>`      | Un dato con su nombre: rótulo en versalitas, valor y nota opcional, con tono semántico                     |
+| `<x-zygma-progress>`  | El avance hacia un tope, de 0 a 100: barra en `xs`, `sm` y `md`, o anillo con la cifra al centro con `circle`; `tone` cuando la cifra significa algo |
 | `<x-zygma-timeline>`  | La historia de algo: riel vertical con un icono por entrada, quién hizo qué y cuándo, y una tarjeta de detalle opcional |
 | `<x-zygma-inspector>` | El detalle de lo elegido en una columna que empuja la lista; con `resizable` su borde se arrastra y con `persist` guarda el ancho |
 | `<x-zygma-rail>`      | La barra de la izquierda de una pantalla con lista y detalle; las secciones por slot, y `resizable` como el inspector |
+| `<x-zygma-switch.option>` | La opción de un formulario con su interruptor: título, pista e icono, la fila teñida de su color con un degradado que se desvanece y un slot que sale al encenderla |
 | `<x-zygma-rail.section>` y `<x-zygma-rail.option>` | Las secciones del riel: un encabezado con icono y sus opciones con cuenta, puesta y vacía, con su propia hoja |
 | `<x-zygma-hint>`      | Una pista de una línea: icono a la izquierda, lo importante en negrita y el resto atenuado                 |
 | `<x-zygma-code>`      | Un bloque de código con su lenguaje, botón de copiar y color puesto en el servidor                         |
@@ -122,12 +134,19 @@ con el contenedor (`cqw`). Los materiales metal y cromo del pase son shaders
 WebGL que el componente inyecta una sola vez por página, con fallback en CSS;
 el QR lo genera `bacon/bacon-qr-code` si está instalado.
 
-El flujo es el único componente que empaqueta una librería de terceros: dagre
-—17 KB comprimidos— vive en `resources/js/dagre.min.js` y se sirve inline con
-el resto, una vez por página y sólo en las que pintan un flujo. Se actualiza
-copiando el `dist` de npm encima; no se lee ni se toca. A cambio, la regla que
-cumplen todos los demás sigue en pie: instalar el paquete no obliga a nadie a
-tocar su Vite.
+El flujo empaqueta una librería de terceros: dagre —17 KB comprimidos— vive en
+`resources/js/dagre.min.js` y se sirve inline con el resto, una vez por página
+y sólo en las que pintan un flujo. Se actualiza copiando el `dist` de npm
+encima; no se lee ni se toca. A cambio, la regla que cumplen todos los demás
+sigue en pie: instalar el paquete no obliga a nadie a tocar su Vite.
+
+Las banderas del selector de países y de la lada del teléfono son las de
+[circle-flags](https://github.com/HatScripts/circle-flags) 2.8.3, de HatScripts,
+con licencia MIT: las 249 de ISO 3166-1, 160 KB en `resources/flags`, con su
+licencia al lado. Las sirve la ruta `zygma-ui.flag` del paquete, sin CDN y con
+caché de un año. Los teléfonos dependen de
+`giggsey/libphonenumber-for-php-lite` (Apache-2.0): de ahí salen las ladas, las
+máscaras de cada país y la regla `Rules\Telefono`.
 
 ## Lo que el paquete le pide al tema
 
@@ -164,7 +183,7 @@ utilidades, la aplicación consumidora tiene que escanear las vistas del
 paquete:
 
 ```css
-@source '../../vendor/zygma/zygma-ui/resources/views/**/*.blade.php';
+@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
 ```
 
 ## Tipografía
@@ -234,13 +253,13 @@ documentarlo.
 desde el CSS de la aplicación:
 
 ```css
-@import "../../vendor/zygma/zygma-ui/resources/css/zygma-btn.css";
+@import "../../vendor/zygma/ui/resources/css/zygma-btn.css";
 ```
 
-El resto inyecta su hoja con `@once` y eso funciona porque se montan dentro
-del elemento raíz de quien los usa. El botón no puede: puede ser el primer
-nodo de un componente Livewire, y entonces su `<style>` queda como segundo
-elemento raíz y Livewire aborta con «only supports one HTML element per
+El resto manda su hoja con `@assets`, que Livewire sube al `<head>` y conserva
+entre renders (DUI-65). El botón se quedó importado de cuando las hojas iban
+con `@once`: su `<style>` quedaba como segundo elemento raíz de un componente
+Livewire y Livewire abortaba con «only supports one HTML element per
 component».
 
 El singleton `zygma-ui.btn-styles` sigue existiendo para quien sepa que su
@@ -252,7 +271,7 @@ Livewire, y un `<style>` ahí rompe el árbol de Alpine al abrirse. Se importan
 igual:
 
 ```css
-@import "../../vendor/zygma/zygma-ui/resources/css/zygma-iso.css";
+@import "../../vendor/zygma/ui/resources/css/zygma-iso.css";
 ```
 
 Y el cristal de `x-zygma-dialog` lo comparten todos los paneles flotantes
@@ -260,7 +279,7 @@ Y el cristal de `x-zygma-dialog` lo comparten todos los paneles flotantes
 viven teletransportados. Sin esta hoja se quedan con su fondo de panel:
 
 ```css
-@import "../../vendor/zygma/zygma-ui/resources/css/zygma-dialog.css";
+@import "../../vendor/zygma/ui/resources/css/zygma-dialog.css";
 ```
 
 ## Publicables

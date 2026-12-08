@@ -5,6 +5,7 @@
     "license": "proprietary",
     "require": {
         "php": "^8.5",
+        "giggsey/libphonenumber-for-php-lite": "^9.0",
         "illuminate/support": "^13.0",
         "league/commonmark": "^2.7"
     },

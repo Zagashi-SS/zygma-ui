@@ -37,6 +37,7 @@ class CamposSinZoomEnIosTest extends TestCase
             'calendario' => ['<x-zygma-calendar wire:model="a" />'],
             'calendario de rango' => ['<x-zygma-calendar wire:model="a" range />'],
             'calendario de celda' => ['<x-zygma-calendar wire:model="a" cell />'],
+            'fecha' => ['<x-zygma-date wire:model="a" />'],
             'color' => ['<x-zygma-color wire:model="a" />'],
             'pliegue' => ['<x-zygma-fold wire:model="a" />'],
             'select con buscador' => ['<x-zygma-select wire:model="a" :options="[]" searchable />'],

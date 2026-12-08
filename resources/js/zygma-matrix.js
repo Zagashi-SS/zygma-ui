@@ -47,7 +47,13 @@
         // —barras, dígitos— se lee mucho mejor si se encienden en orden.
         const modo = canvas.dataset.modo === 'barrido' ? 'barrido' : 'anillo';
 
-        const aRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.substr(i, 2), 16));
+        // `#fff` se expande a `#ffffff`: sin eso el azul salía NaN y el
+        // punto, negro.
+        const aRgb = (hex) => {
+            let h = String(hex || '').replace('#', '');
+            if (h.length === 3) h = h.replace(/./g, '$&$&');
+            return [0, 2, 4].map((i) => parseInt(h.substr(i, 2), 16) || 0);
+        };
         const tonos = { oscuro: aRgb(canvas.dataset.color), claro: aRgb(canvas.dataset.colorClaro) };
         // El tono de la cresta. Sobre papel claro el naranja a poca opacidad se
         // lava contra el fondo y la silueta se pierde, así que los puntos van

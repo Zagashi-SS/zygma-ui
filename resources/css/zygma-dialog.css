@@ -83,3 +83,124 @@
     backdrop-filter: blur(3px);
     -webkit-backdrop-filter: blur(3px);
 }
+
+/* <x-zygma-dialogs> es un `<dialog>` nativo: el telón es su `::backdrop`, con
+ * el mismo token que el de arriba. Desde 2023 el `::backdrop` hereda del
+ * diálogo, así que el token del tema le llega. */
+.zygma-dialogs::backdrop {
+    background-color: var(--ui-dialog-backdrop, rgb(0 0 0 / 0.45));
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}
+
+/* Entra como `<x-zygma-dialog>`: sube un poco y aparece. Sale de golpe, que
+ * es lo que pide una respuesta ya dada. */
+@media (prefers-reduced-motion: no-preference) {
+    .zygma-dialogs[open] {
+        transition: opacity 200ms ease-out, translate 200ms ease-out, scale 200ms ease-out;
+
+        @starting-style {
+            opacity: 0;
+            translate: 0 0.5rem;
+            scale: 0.98;
+        }
+    }
+
+    .zygma-dialogs[open]::backdrop {
+        transition: opacity 200ms ease-out;
+
+        @starting-style {
+            opacity: 0;
+        }
+    }
+}
+
+/* El botón de cancelar se esconde con `hidden`, y su clase `inline-flex`
+ * ganaría al estilo del navegador para ese atributo. */
+.zygma-dialogs [hidden] {
+    display: none !important;
+}
+
+/* ── La vuelta de luz (`sweep`) ──
+   La misma idea que la de x-zygma-toast: un cónico del tono que da una sola
+   vuelta al borde cuando la caja aparece y se apaga. La caja del diálogo es
+   casi cuadrada, así que el ángulo avanza parejo, sin las paradas que la
+   tarjeta apaisada del toast necesita para no dar latigazos en las esquinas.
+
+   Dos capas con el mismo cónico: el filete, recortado al borde con dos
+   máscaras que se restan, y su halo, una banda más ancha difuminada. En un
+   mismo elemento el filtro va antes que la máscara y la banda saldría cortada
+   en seco: por eso el difuminado lo pone un contenedor, y el `overflow` de la
+   caja corta lo que sobra por fuera. Sin `@property` la luz no viaja: se
+   enciende arriba y se apaga ahí. */
+@property --zygma-dialog-giro {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+.zygma-dialog-sweep,
+.zygma-dialog-sweep-halo > span {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: conic-gradient(
+        from var(--zygma-dialog-giro),
+        transparent 0deg 240deg,
+        color-mix(in srgb, var(--zygma-dialog-tono, currentColor) 45%, transparent) 318deg,
+        var(--zygma-dialog-tono, currentColor) 354deg,
+        transparent 360deg
+    );
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+    animation: zygma-dialog-vuelta 1.7s cubic-bezier(0.45, 0.05, 0.35, 1) 0.25s;
+}
+
+.zygma-dialog-sweep {
+    padding: 2px;
+}
+
+.zygma-dialog-sweep-halo {
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    filter: blur(7px);
+}
+
+.zygma-dialog-sweep-halo > span {
+    padding: 5px;
+}
+
+@keyframes zygma-dialog-vuelta {
+    0% { --zygma-dialog-giro: 0deg; opacity: 0; }
+    12% { opacity: 1; }
+    78% { opacity: 1; }
+    100% { --zygma-dialog-giro: 360deg; opacity: 0; }
+}
+
+/* Los puntos de las viñetas de x-zygma-delete: parpadean, se apagan a un
+   tercio y sueltan un aro de su color. La cascada la pone el retraso de cada
+   uno. */
+.zygma-dialog-blink {
+    background: currentColor;
+    animation: zygma-dialog-parpadeo 2.2s ease-in-out infinite;
+}
+
+@keyframes zygma-dialog-parpadeo {
+    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 55%, transparent); }
+    55% { opacity: 0.35; box-shadow: 0 0 0 4px transparent; }
+}
+
+/* Quien pide menos movimiento se queda con lo mismo, quieto: sin la vuelta,
+   que solo adorna la entrada, y con los puntos encendidos. */
+@media (prefers-reduced-motion: reduce) {
+    .zygma-dialog-sweep,
+    .zygma-dialog-sweep-halo > span,
+    .zygma-dialog-blink {
+        animation: none;
+    }
+}

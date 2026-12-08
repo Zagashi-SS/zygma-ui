@@ -94,6 +94,10 @@
         lienzo: { ancho: 0, alto: 0 },
         vista: { x: 0, y: 0, k: 1 },
         arrastrando: false,
+        /** Si alguien movió o acercó la vista: entonces no se reencaja sola. */
+        movido: false,
+        /** La pista de cómo acercar, mientras la rueda sola pasa de largo. */
+        pista: false,
 
         init() {
             // Las cajas se miden pintadas: el texto decide su tamaño y dagre
@@ -108,10 +112,25 @@
                 }
             });
 
-            window.addEventListener('resize', () => this.encuadrar());
+            // El marco y no la ventana. Un flujo montado oculto —una pestaña,
+            // un pliegue— se coloca al primer tamaño no nulo, y uno que cambia
+            // de ancho se reencaja si nadie ha movido la vista.
+            this._ro = new ResizeObserver(() => {
+                if (!this.colocado) this.colocar();
+                else if (!this.movido) this.encuadrar();
+            });
+            this._ro.observe(this.$refs.marco);
+        },
+
+        destroy() {
+            this._ro?.disconnect();
         },
 
         colocar() {
+            // Oculto, cada caja mide 0 y dagre las encimaría: lo coloca el
+            // observador cuando el marco tenga tamaño.
+            if (!this.$refs.marco.offsetWidth) return;
+
             const g = new dagre.graphlib.Graph({ multigraph: true });
 
             g.setGraph({
@@ -124,7 +143,7 @@
             g.setDefaultEdgeLabel(() => ({}));
 
             for (const n of nodos) {
-                const el = this.$el.querySelector(`[data-nodo="${n.id}"]`);
+                const el = this.$el.querySelector(`[data-nodo="${CSS.escape(n.id)}"]`);
                 if (!el) continue;
 
                 g.setNode(n.id, { width: el.offsetWidth, height: el.offsetHeight });
@@ -211,7 +230,7 @@
             this.lienzo = { ancho: width, alto: height };
             this.colocado = true;
 
-            this.encuadrar();
+            if (!this.movido) this.encuadrar();
         },
 
         /**
@@ -234,6 +253,7 @@
             const k = Math.max(0.55, cabe);
             const sobra = (largo, disponible) => Math.max(16, (disponible - largo * k) / 2);
 
+            this.movido = false;
             this.vista = {
                 k,
                 x: sobra(this.lienzo.ancho, marco.width),
@@ -257,6 +277,7 @@
 
         mover(e) {
             if (!this.arrastrando) return;
+            this.movido = true;
             this.vista = { ...this.vista, x: e.clientX - this._desde.x, y: e.clientY - this._desde.y };
         },
 
@@ -265,8 +286,20 @@
             this.$refs.marco.releasePointerCapture?.(e.pointerId);
         },
 
-        /** Rueda: acerca hacia el puntero, no hacia el centro. */
+        /**
+         * Rueda: acerca hacia el puntero, no hacia el centro. Solo con Ctrl o
+         * ⌘ (DUI-74): sin modificador la rueda es de la página, que tiene que
+         * seguir bajando aunque el puntero pase por el diagrama, y sale la
+         * pista de cómo acercar. El pellizco del trackpad llega con Ctrl.
+         */
         rueda(e) {
+            if (!e.ctrlKey && !e.metaKey) {
+                this.pista = true;
+                clearTimeout(this._pista);
+                this._pista = setTimeout(() => (this.pista = false), 1500);
+                return;
+            }
+
             e.preventDefault();
 
             const marco = this.$refs.marco.getBoundingClientRect();
@@ -275,6 +308,7 @@
             const k = Math.min(2.5, Math.max(0.25, this.vista.k * (e.deltaY < 0 ? 1.12 : 1 / 1.12)));
             const razon = k / this.vista.k;
 
+            this.movido = true;
             this.vista = {
                 k,
                 x: px - (px - this.vista.x) * razon,
@@ -289,6 +323,7 @@
             const px = marco.width / 2;
             const py = marco.height / 2;
 
+            this.movido = true;
             this.vista = {
                 k,
                 x: px - (px - this.vista.x) * razon,
@@ -316,6 +351,9 @@
          * decide si la persiste.
          */
         aprobar(id) {
+            // Desde el botón, `this.$el` es el botón: el nodo se busca en el marco.
+            const caja = [...this.$refs.marco.querySelectorAll('[data-nodo]')].find((el) => el.dataset.nodo === id);
+            const teniaFoco = caja?.contains(document.activeElement);
             const nodos = { ...this.encendidos.nodos, [id]: true };
             const encendidas = { ...this.encendidos.aristas };
 
@@ -334,6 +372,11 @@
             }
 
             this.encendidos = { nodos, aristas: encendidas };
+            // El botón se esconde y el foco pasa a la insignia que lo
+            // sustituye, para que no caiga en `body`. `x-show` la enseña en un
+            // requestAnimationFrame; el nuestro va detrás, que se atienden en
+            // orden.
+            if (teniaFoco) this.$nextTick(() => requestAnimationFrame(() => caja.querySelector('[data-aprobado]')?.focus()));
             this.$dispatch('zygma-flow-accion', { nodo: id });
         },
 

@@ -32,9 +32,9 @@
     $rings = [-0.5, -0.25, 0, 0.25, 0.5];
 @endphp
 
-@once
+@assets
     <style>{!! app('zygma-ui.scene') !!}</style>
-@endonce
+@endassets
 
 <div
     {{ $attributes->class(['@container zygma-scene', 'zygma-scene-spin' => $spin, 'zygma-scene-hover' => $float]) }}

@@ -22,19 +22,16 @@
     'ramas' => [],
 ])
 
-@once
+@assets
 <style>{!! app('zygma-ui.flow-styles') !!}</style>
+@endassets
+@assets
 <script>{!! app('zygma-ui.dagre') !!}</script>
 <script>{!! app('zygma-ui.flow') !!}</script>
-@endonce
+@endassets
 
 @php
     $compacta = $vista === 'compacta';
-
-    // Un id por lienzo: cinco `<svg>` en la misma página con el mismo id de
-    // marcador dejan al navegador resolviendo `url(#…)` contra el primero que
-    // encuentre, y el color de la punta deja de seguir a su línea.
-    $punta = uniqid('zygma-punta-');
 
     // Los identificadores viajan como cadena para que casen con los `data-nodo`.
     $datos = [
@@ -61,6 +58,25 @@
             array_filter($nodos, fn (array $n): bool => isset($n['accion'])),
         )),
     ];
+
+    // Un id por lienzo: cinco `<svg>` en la misma página con el mismo id de
+    // marcador dejan al navegador resolviendo `url(#…)` contra el primero que
+    // encuentre, y el color de la punta deja de seguir a su línea. Sale del
+    // grafo y no del reloj, para que cada render dé el mismo HTML.
+    // ponytail: dos flujos idénticos comparten id, y solo estorba si el
+    // primero está oculto; si pasa, sumar al hash el `id` de la raíz.
+    $punta = 'zygma-punta-'.hash('crc32b', json_encode($datos));
+
+    // Todo lo que entra en una expresión de Alpine pasa por aquí: escapado
+    // para JavaScript, y no para HTML, que es lo que hace `{{ }}`.
+    $js = fn (mixed $valor): \Illuminate\Support\Js => \Illuminate\Support\Js::from((string) $valor);
+
+    // El dibujo va oculto al lector; esto es lo que dice, en una lista.
+    $tituloDe = array_column(array_map(fn (array $n): array => [(string) $n['id'], $n['titulo'] ?? (string) $n['id']], $nodos), 1, 0);
+    $conexiones = array_map(fn (array $a): string => __('zygma-ui::flow.conexion', [
+        'desde' => $tituloDe[(string) $a['desde']] ?? (string) $a['desde'],
+        'hasta' => $tituloDe[(string) $a['hasta']] ?? (string) $a['hasta'],
+    ]).(isset($a['etiqueta']) ? " ({$a['etiqueta']})" : ''), $aristas);
 
     // Qué estado pinta cada nodo cuando la señal le llega: el que tiene el
     // botón pasa a `ok`; los que esperaban aguas abajo, a `corriendo`. Se
@@ -203,11 +219,20 @@
 <div
     x-data="zygmaFlow(@js($datos))"
     :style="estiloRama"
-    {{ $attributes->class(['zygma-lienzo relative overflow-hidden rounded-2xl border border-line']) }}
+    {{ $attributes->merge(['role' => 'group', 'aria-label' => __('zygma-ui::flow.label')])->class(['zygma-lienzo relative overflow-clip rounded-2xl border border-line']) }}
 >
+    <ul class="sr-only">
+        @foreach ($conexiones as $conexion)
+            <li>{{ $conexion }}</li>
+        @endforeach
+    </ul>
+
     <div
         x-ref="marco"
-        class="h-full w-full touch-none"
+        {{-- `touch-pan-y`: un dedo en vertical desplaza la página, y el
+             diagrama se mueve en horizontal o con la barra (DUI-74). Con
+             `touch-none`, un dedo encima dejaba la página quieta. --}}
+        class="h-full w-full touch-pan-y"
         :class="arrastrando ? 'cursor-grabbing' : 'cursor-grab'"
         @pointerdown="empezar($event)"
         @pointermove="mover($event)"
@@ -251,8 +276,8 @@
                         :d="rutas[{{ $i }}]?.d ?? ''"
                         class="{{ $trazo($arista['trazo'] ?? null) }}"
                         :class="{
-                            'zygma-elegido': rama && enCamino('{{ $arista['rama'] ?? '' }}'),
-                            'zygma-apagado': rama && ! enCamino('{{ $arista['rama'] ?? '' }}'),
+                            'zygma-elegido': rama && enCamino({{ $js($arista['rama'] ?? '') }}),
+                            'zygma-apagado': rama && ! enCamino({{ $js($arista['rama'] ?? '') }}),
                             'zygma-encendido': encendida({{ $i }}),
                         }"
                         marker-end="url(#{{ $punta }})"
@@ -271,8 +296,8 @@
                         x-show="{{ $viva ? 'true' : 'false' }} || encendida({{ $i }})"
                         @unless ($viva) x-cloak @endunless
                         :class="{
-                            'zygma-elegido': rama && enCamino('{{ $arista['rama'] ?? '' }}'),
-                            'zygma-apagado': rama && ! enCamino('{{ $arista['rama'] ?? '' }}'),
+                            'zygma-elegido': rama && enCamino({{ $js($arista['rama'] ?? '') }}),
+                            'zygma-apagado': rama && ! enCamino({{ $js($arista['rama'] ?? '') }}),
                             'zygma-encendido': encendida({{ $i }}),
                         }"
                     />
@@ -286,8 +311,9 @@
                     <span
                         x-show="rutas[{{ $i }}]"
                         x-cloak
+                        aria-hidden="true"
                         class="zygma-nodo absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap rounded-full bg-panel px-2 py-0.5 text-[0.6875rem] font-medium text-content-muted ring-1 ring-line"
-                        :class="{ 'zygma-apagado': rama && ! enCamino('{{ $arista['rama'] ?? '' }}') }"
+                        :class="{ 'zygma-apagado': rama && ! enCamino({{ $js($arista['rama'] ?? '') }}) }"
                         :style="rutas[{{ $i }}] ? `left: ${rutas[{{ $i }}].x}px; top: ${rutas[{{ $i }}].y}px` : ''"
                     >{{ $arista['etiqueta'] }}</span>
                 @endisset
@@ -299,7 +325,7 @@
                 @php
                     $estado = $nodo['estado'] ?? null;
                     $rotulo = $estado ? __('zygma-ui::flow.estados.'.$estado) : null;
-                    $idJs = \Illuminate\Support\Js::from((string) $nodo['id']);
+                    $idJs = $js($nodo['id']);
                     $alterno = $alternativa[(string) $nodo['id']] ?? null;
                     $alEncender = match ($alterno) {
                         'ok' => 'zygma-nodo-aprobado',
@@ -311,19 +337,19 @@
                 <div
                     data-nodo="{{ $nodo['id'] }}"
                     class="zygma-nodo absolute left-0 top-0"
-                    :style="cajas['{{ $nodo['id'] }}']
-                        ? `transform: translate(${cajas['{{ $nodo['id'] }}'].x}px, ${cajas['{{ $nodo['id'] }}'].y}px)`
+                    :style="cajas[{{ $idJs }}]
+                        ? `transform: translate(${cajas[{{ $idJs }}].x}px, ${cajas[{{ $idJs }}].y}px)`
                         : ''"
                     :class="{
                         'opacity-0': ! colocado,
-                        'zygma-apagado': colocado && rama && ! enCamino('{{ $nodo['rama'] ?? '' }}'),
+                        'zygma-apagado': colocado && rama && ! enCamino({{ $js($nodo['rama'] ?? '') }}),
                     }"
                 >
                     @if ($compacta && isset($nodo['accion']))
                         {{-- La excepción de la vista compacta: un paso que
                              espera a una persona necesita sitio para el botón,
                              y se gana el ancho por eso y sólo por eso. --}}
-                        <div :class="{ 'zygma-nodo-elegido': rama && enCamino('{{ $nodo['rama'] ?? '' }}'), '{{ $alEncender }}': encendido({{ $idJs }}) }" class="relative flex w-64 items-center gap-2.5 rounded-2xl border bg-panel p-2 shadow-sm {{ $marco($estado) }} {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
+                        <div :class="{ 'zygma-nodo-elegido': rama && enCamino({{ $js($nodo['rama'] ?? '') }}), '{{ $alEncender }}': encendido({{ $idJs }}) }" class="relative flex w-64 items-center gap-2.5 rounded-2xl border bg-panel p-2 shadow-sm {{ $marco($estado) }} {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
                             <x-zygma-tile :tone="$tono($nodo['tipo'] ?? null)" size="md">{!! $svgNodo($nodo) !!}</x-zygma-tile>
                             <div class="min-w-0 flex-1">
                                 <p class="truncate font-mono text-xs font-medium text-content">{{ $nodo['titulo'] }}</p>
@@ -340,7 +366,7 @@
                                         x-on:click="aprobar({{ $idJs }})">
                                 {{ $nodo['accion'] }}
                             </x-zygma-btn>
-                            <span x-cloak x-show="encendido({{ $idJs }})"
+                            <span x-cloak x-show="encendido({{ $idJs }})" data-aprobado tabindex="-1"
                                   class="inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[0.6875rem] font-medium ring-1 {{ $chip('ok') }}">
                                 {!! $pinta($iconoEstado('ok'), 'size-3') !!}
                                 {{ __('zygma-ui::flow.estados.ok') }}
@@ -355,7 +381,7 @@
                              grafo salía sin conectar. Fuera del flujo, la caja
                              ES el cuadrado y las líneas lo tocan. --}}
                         <div class="relative size-14">
-                            <div :class="{ 'zygma-nodo-elegido': rama && enCamino('{{ $nodo['rama'] ?? '' }}'), '{{ $alEncender }}': encendido({{ $idJs }}) }" class="grid size-full place-items-center rounded-2xl border bg-panel shadow-sm {{ $marco($estado) }} {{ $texto($tono($nodo['tipo'] ?? null)) }} {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
+                            <div :class="{ 'zygma-nodo-elegido': rama && enCamino({{ $js($nodo['rama'] ?? '') }}), '{{ $alEncender }}': encendido({{ $idJs }}) }" class="grid size-full place-items-center rounded-2xl border bg-panel shadow-sm {{ $marco($estado) }} {{ $texto($tono($nodo['tipo'] ?? null)) }} {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
                                 {!! $iconoNodo($nodo, 'size-6') !!}
                             </div>
 
@@ -390,7 +416,7 @@
                             </div>
                         </div>
                     @else
-                        <div :class="{ 'zygma-nodo-elegido': rama && enCamino('{{ $nodo['rama'] ?? '' }}') }" class="relative w-60 rounded-2xl border border-line bg-panel shadow-sm {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
+                        <div :class="{ 'zygma-nodo-elegido': rama && enCamino({{ $js($nodo['rama'] ?? '') }}) }" class="relative w-60 rounded-2xl border border-line bg-panel shadow-sm {{ $estado === 'corriendo' ? 'zygma-nodo-vivo' : '' }}">
                             <div class="flex items-start gap-2.5 px-3 py-2.5">
                                 <x-zygma-tile :tone="$tono($nodo['tipo'] ?? null)" size="sm">{!! $svgNodo($nodo) !!}</x-zygma-tile>
                                 <div class="min-w-0 pt-0.5">
@@ -401,7 +427,7 @@
                                 </div>
                             </div>
 
-                            @if ($ramas && $nodo['id'] === $decide)
+                            @if ($ramas && $decide !== null && (string) $nodo['id'] === (string) $decide)
                                 {{-- Los botones no son un control del lienzo
                                      sino del proceso, así que viven donde el
                                      proceso se bifurca y no en una barra
@@ -411,10 +437,10 @@
                                     @foreach ($ramas as $clave => $r)
                                         <button
                                             type="button"
-                                            @click="elegir('{{ $clave }}')"
-                                            :aria-pressed="rama === '{{ $clave }}'"
+                                            @click="elegir({{ $js($clave) }})"
+                                            :aria-pressed="rama === {{ $js($clave) }}"
                                             class="cursor-pointer rounded-lg px-2 py-1 text-xs font-medium ring-1 transition-colors"
-                                            :class="rama === '{{ $clave }}'
+                                            :class="rama === {{ $js($clave) }}
                                                 ? '{{ $botonRama($r['tono']) }} ring-transparent'
                                                 : 'text-content-muted ring-line hover:bg-panel-alt hover:text-content'"
                                         >{{ $r['rotulo'] }}</button>
@@ -440,6 +466,12 @@
             @endforeach
         </div>
     </div>
+
+    {{-- La pista de la rueda: sale cuando la rueda sola pasa de largo hacia
+         la página, como en un mapa incrustado. --}}
+    <p x-show="pista" x-cloak x-transition.opacity.duration.150ms aria-hidden="true"
+       class="pointer-events-none absolute inset-x-0 top-3 mx-auto w-fit rounded-lg bg-content/85 px-3 py-1.5 text-xs font-medium text-content-invert shadow-sm"
+       x-text="@js(__('zygma-ui::flow.wheel_hint')).replace(':tecla', () => /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl')"></p>
 
     {{-- La barra. Abajo a la izquierda, como en todo lienzo que se pueda
          mover: es donde no tapa el contenido al ampliarlo. --}}

@@ -32,17 +32,17 @@ class CalendarTest extends TestCase
     /** Sin `range` elige un día; con él, un rango. Es lo que decide la forma del modelo. */
     public function test_el_modo_de_rango_llega_al_cliente(): void
     {
-        $this->assertStringContainsString(e('"range":false'), Blade::render('<x-zygma-calendar />'));
-        $this->assertStringContainsString(e('"range":true'), Blade::render('<x-zygma-calendar range />'));
+        $this->assertStringContainsString('"range":false', Blade::render('<x-zygma-calendar />'));
+        $this->assertStringContainsString('"range":true', Blade::render('<x-zygma-calendar range />'));
     }
 
     public function test_los_limites_y_hoy_llegan_al_cliente(): void
     {
         $html = Blade::render('<x-zygma-calendar min="2026-09-01" max="2026-10-06" today="2026-10-06" />');
 
-        $this->assertStringContainsString(e('"min":"2026-09-01"'), $html);
-        $this->assertStringContainsString(e('"max":"2026-10-06"'), $html);
-        $this->assertStringContainsString(e('"today":"2026-10-06"'), $html);
+        $this->assertStringContainsString('"min":"2026-09-01"', $html);
+        $this->assertStringContainsString('"max":"2026-10-06"', $html);
+        $this->assertStringContainsString('"today":"2026-10-06"', $html);
     }
 
     /** Sin `today`, el día marcado es el de la aplicación, no el del navegador. */
@@ -50,21 +50,21 @@ class CalendarTest extends TestCase
     {
         $this->travelTo('2026-10-06 12:00:00');
 
-        $this->assertStringContainsString(e('"today":"2026-10-06"'), Blade::render('<x-zygma-calendar />'));
+        $this->assertStringContainsString('"today":"2026-10-06"', Blade::render('<x-zygma-calendar />'));
     }
 
     /** Dentro de un panel, el foco tiene que caer en un día: sin el prop no se mueve. */
     public function test_autofocus_llega_al_cliente(): void
     {
-        $this->assertStringContainsString(e('"autofocus":false'), Blade::render('<x-zygma-calendar />'));
-        $this->assertStringContainsString(e('"autofocus":true'), Blade::render('<x-zygma-calendar autofocus />'));
+        $this->assertStringContainsString('"autofocus":false', Blade::render('<x-zygma-calendar />'));
+        $this->assertStringContainsString('"autofocus":true', Blade::render('<x-zygma-calendar autofocus />'));
     }
 
     public function test_el_rango_de_partida_viaja_como_lista(): void
     {
         $html = Blade::render('<x-zygma-calendar range :value="[\'2026-10-06\', \'2026-10-09\']" />');
 
-        $this->assertStringContainsString(e('"value":["2026-10-06","2026-10-09"]'), $html);
+        $this->assertStringContainsString('"value":["2026-10-06","2026-10-09"]', $html);
     }
 
     /** Las secciones del campo se leen en el idioma: los lectores de pantalla anuncian cada una. */
@@ -72,7 +72,7 @@ class CalendarTest extends TestCase
     {
         $html = Blade::render('<x-zygma-calendar />');
 
-        $this->assertStringContainsString(e('"sections":{"day":"Día","month":"Mes","year":"Año"}'), $html);
+        $this->assertStringContainsString('"sections":{"day":"Día","month":"Mes","year":"Año"}', $html);
         $this->assertStringContainsString('aria-label="Formato de fecha"', $html);
     }
 
@@ -99,6 +99,11 @@ class CalendarTest extends TestCase
         $this->assertStringContainsString('<template x-teleport="body">', $html);
         $this->assertStringContainsString(e("closest('td')"), $html);
         $this->assertStringContainsString('zygma-cell-enter', $html);
+        // Lo que no es una fecha se avisa a la celda con cómo escribirla, y el
+        // campo vacío enseña el patrón (DUI-66).
+        $this->assertStringContainsString('zygma-cell-invalid', $html);
+        $this->assertStringContainsString('"aviso":"No es una fecha: escríbela como :patron."', $html);
+        $this->assertStringContainsString('x-bind:placeholder="patronDe(formato)"', $html);
         $this->assertStringNotContainsString('shadow', $html);
         $this->assertStringNotContainsString('aria-label="Formato de fecha"', $html);
 

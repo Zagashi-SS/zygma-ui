@@ -54,9 +54,21 @@
     // hoja del paquete; aquí sólo se elige cuál. El destructivo no sale de
     // `--ui-danger`: ese token está calibrado para TEXTO y como relleno con
     // blanco encima da 2.7:1 en oscuro.
+    //
+    // `success`, `info` y `warning` son el mismo relieve para una acción que
+    // significa algo (DUI-83): aceptar o confirmar, pagar o reenviar, atender
+    // lo pendiente. Salen de lo que significan y no del color (D18), así que
+    // el verde, el cyan y el ámbar de TallStackUI caen en uno de los tres.
+    $relleno = 'font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert';
     $variants = [
-        'primary' => 'zygma-btn-primary font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
-        'danger' => 'zygma-btn-danger font-medium text-white hover:-translate-y-px active:translate-y-0 disabled:translate-y-0 dark:text-content-invert',
+        'primary' => 'zygma-btn-primary '.$relleno,
+        'danger' => 'zygma-btn-danger '.$relleno,
+        'success' => 'zygma-btn-success '.$relleno,
+        'info' => 'zygma-btn-info '.$relleno,
+        // El aviso va claro y con tinta oscura en los dos temas: un ámbar con
+        // blanco encima tiene que ser tan oscuro que se confunde con el
+        // naranja del primario.
+        'warning' => 'zygma-btn-warning '.str_replace('text-white', 'text-content', $relleno),
         'ghost' => 'font-medium text-content-muted hover:bg-panel-alt hover:text-content disabled:opacity-60 disabled:hover:bg-transparent',
         // La acción que acompaña a la principal en un pie —Cancelar, Guardar
         // y agregar otro— con cara de botón: el cristal de x-zygma-dialog y un

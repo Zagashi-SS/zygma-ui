@@ -92,4 +92,26 @@ class ColorTest extends TestCase
         $this->assertStringContainsString('id="zygma-color-formcolor"', Blade::render('<x-zygma-color wire:model="form.color" />'));
         $this->assertStringContainsString('id="zygma-color-formcolor"', Blade::render('<x-zygma-color wire:model="form.color" />'));
     }
+
+    /**
+     * `:disabled="false"` llega como atributo con valor falso: preguntar si
+     * existe deshabilitaba el selector nativo igual. Y con `disabled` de
+     * verdad, los sugeridos tampoco pueden cambiar el dato.
+     */
+    public function test_disabled_se_lee_por_su_valor_y_alcanza_a_los_sugeridos(): void
+    {
+        $habilitado = Blade::render('<x-zygma-color :disabled="false" />');
+        $deshabilitado = Blade::render('<x-zygma-color disabled :colors="[\'#004481\', \'#820ad1\']" />');
+
+        $this->assertSame(0, preg_match_all('/<input\s+type="color"[^>]*\bdisabled\b/', $habilitado));
+        $this->assertSame(1, preg_match_all('/<input\s+type="color"[^>]*\bdisabled\b/', $deshabilitado));
+        $this->assertSame(2, preg_match_all('/<input\s+type="radio"[^>]*\bdisabled\b/', $deshabilitado));
+    }
+
+    /** Un ancho en `class` gana al de siempre, como en el campo y el select. */
+    public function test_un_ancho_en_class_gana_al_w_full(): void
+    {
+        $this->assertSame(1, preg_match('/<div\s+class="([^"]*)"\s+x-data="zygmaColor"/', Blade::render('<x-zygma-color class="w-56" />'), $m));
+        $this->assertSame('w-56', trim($m[1]));
+    }
 }

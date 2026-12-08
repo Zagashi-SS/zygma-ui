@@ -281,4 +281,26 @@ class RosterTest extends TestCase
 
         $this->assertStringContainsString('--zygma-roster-alto: 10.5rem', $html);
     }
+
+    /** Con modificadores encadenados el error se busca por el nombre del dato. */
+    public function test_pinta_el_error_con_un_wire_model_encadenado(): void
+    {
+        $html = $this->conError('persona', '<x-zygma-roster wire:model.live.debounce.300ms="persona" :options="[1 => \'Ana\']" />');
+
+        $this->assertStringContainsString('Elige a alguien.', $html);
+    }
+
+    /**
+     * El HTML no sabe decir «al menos una casilla»: `required` en cada una
+     * obliga a marcarlas todas. Con `multiple` lo valida el servidor; con
+     * radios, `required` sí significa «una».
+     */
+    public function test_multiple_required_no_obliga_a_marcar_todas(): void
+    {
+        $varias = $this->render('<x-zygma-roster multiple required :options="[1 => \'Ana\', 2 => \'Beto\']" />');
+        $una = $this->render('<x-zygma-roster required :options="[1 => \'Ana\', 2 => \'Beto\']" />');
+
+        $this->assertSame(0, preg_match_all('/<input[^>]*\brequired\b/', $varias));
+        $this->assertSame(2, preg_match_all('/<input[^>]*\brequired\b/', $una));
+    }
 }

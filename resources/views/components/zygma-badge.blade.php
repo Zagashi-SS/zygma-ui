@@ -38,12 +38,15 @@
     $clases = match (true) {
         $tone === null => 'border border-line text-content-muted',
 
+        // El borde transparente no se ve, salvo en `forced-colors`: ahí el
+        // navegador quita los fondos y la excepcional quedaba en texto pelado,
+        // menos visible que la normal (DUI-67). Iguala además su alto.
         (bool) $strong => match ($tone) {
-            'success' => 'bg-success/10 text-success',
-            'warning' => 'bg-warning/10 text-warning',
-            'danger' => 'bg-danger/10 text-danger',
-            'info' => 'bg-info/10 text-info',
-            default => 'bg-panel-alt text-content-muted',
+            'success' => 'border border-transparent bg-success/10 text-success',
+            'warning' => 'border border-transparent bg-warning/10 text-warning',
+            'danger' => 'border border-transparent bg-danger/10 text-danger',
+            'info' => 'border border-transparent bg-info/10 text-info',
+            default => 'border border-transparent bg-panel-alt text-content-muted',
         },
 
         default => match ($tone) {
@@ -55,9 +58,15 @@
         },
     };
 
-    $icono = $icon !== null && function_exists('svg')
-        ? svg($icon, 'size-3 shrink-0', ['aria-hidden' => 'true'])
-        : null;
+    // El nombre sale de la base, uno por fila: uno viejo o vacío lanzaba y
+    // tumbaba la página (DUI-67). Cae al punto, como sin `svg()`.
+    try {
+        $icono = filled($icon) && function_exists('svg')
+            ? svg($icon, 'size-3 shrink-0', ['aria-hidden' => 'true'])
+            : null;
+    } catch (\Throwable) {
+        $icono = null;
+    }
 
     // Una pastilla con estado abre siempre con algo: su icono o el punto.
     $punto = $icono === null && $tone !== null && ! $strong;
@@ -74,5 +83,7 @@
         <span class="size-1.5 shrink-0 rounded-full bg-current" aria-hidden="true"></span>
     @endif
 
-    {{ $slot }}
+    {{-- En su caja, para que un `truncate` en la pastilla ponga la elipsis:
+         en un `inline-flex`, el texto suelto no la toma. --}}
+    <span class="min-w-0 truncate">{{ $slot }}</span>
 </span>

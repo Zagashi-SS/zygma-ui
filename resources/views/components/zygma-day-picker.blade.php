@@ -51,8 +51,8 @@
     // `wire:navigate` no hay garantía de que un script corra antes.
     $logica = <<<'JS'
     {
-        cfg: __CFG__,
-        valor: __CFG__.value,
+        cfg: cfg,
+        valor: cfg.value,
         menu: false,
         vista: 'lista',
         activo: 0,
@@ -94,7 +94,7 @@
         ancla(el) { return { getBoundingClientRect: () => el.getBoundingClientRect(), contextElement: el } },
 
         d(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d) },
-        iso(f) { return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
+        iso(f) { return [String(f.getFullYear()).padStart(4, '0'), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
         mas(iso, n) { const f = this.d(iso); f.setDate(f.getDate() + n); return this.iso(f) },
         corta(iso) { return new Intl.DateTimeFormat(this.cfg.locale, { day: 'numeric', month: 'short' }).format(this.d(iso)).replace('.', '') },
         dentro(iso) { return (! this.cfg.min || iso >= this.cfg.min) && (! this.cfg.max || iso <= this.cfg.max) },
@@ -145,6 +145,19 @@
             if (devolver && estaba) this.$nextTick(() => this.$refs.boton?.focus());
         },
 
+        // Tab en la última parada de la vista del calendario —o Mayús+Tab en
+        // la primera— vuelve al disparador y cierra (DUI-63): el panel vive al
+        // final del `body`, y desde ahí el foco salía de la página con el
+        // panel abierto. Tab no se previene: sigue su camino desde el
+        // disparador. Mayús+Tab sí, para quedarse en él.
+        tabFuera(e, disparador) {
+            const paradas = [...this.$refs.panel.querySelectorAll('input, button, [tabindex="0"]')].filter((el) => ! el.disabled && el.offsetParent !== null);
+            if (e.target !== (e.shiftKey ? paradas[0] : paradas.at(-1))) return;
+            if (e.shiftKey) e.preventDefault();
+            disparador?.focus();
+            this.cerrar(false);
+        },
+
         elegir(i) {
             const o = this.opciones[i];
             if (o.key === 'custom') { this.abrirPersonal(); return }
@@ -163,6 +176,8 @@
         },
 
         teclas(e) {
+            // Enter a media composición (IME) lo confirma el compositor, no elige.
+            if (e.isComposing || e.keyCode === 229) return;
             const n = this.opciones.length;
             const acciones = {
                 ArrowDown: () => this.activo = (this.activo + 1) % n,
@@ -173,13 +188,19 @@
                 ' ': () => this.elegir(this.activo),
                 Escape: () => this.cerrar(),
             };
-            if (e.key === 'Tab') { this.cerrar(false); return }
+            // Al disparador antes de que el navegador mueva el foco: la lista
+            // vive al final del `body`, y desde ahí el Tab salía de la página.
+            if (e.key === 'Tab') { this.$refs.boton?.focus(); this.cerrar(false); return }
             if (acciones[e.key]) { e.preventDefault(); acciones[e.key]() }
         },
     }
     JS;
 
-    $estado = str_replace('__CFG__', json_encode($config, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $logica);
+    // La configuración viaja en un `<script>` hijo y no en el `x-data`
+    // (DUI-56): si el `x-data` cambia entre renders, Alpine reinicia el
+    // componente y vacía el dato.
+    $estado = \Zygma\Ui\Support\ConfigEnScript::xData($logica);
+    $lista = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-day-picker')->id.'-lista';
 
     $flecha = 'inline-flex w-8 cursor-pointer items-center justify-center text-content-muted transition-colors hover:bg-panel-alt hover:text-content focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-600 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent';
     $icono = 'size-3.5 shrink-0 fill-none stroke-current';
@@ -187,7 +208,9 @@
 
 <div
     {{ $attributes->except('class') }}
+    role="group"
     x-data="{{ $estado }}"
+    x-init="{{ \Zygma\Ui\Support\ConfigEnScript::RELEER }}"
     x-modelable="valor"
     x-id="['zygma-day-picker-opcion']"
     x-on:click.outside="menu && ! $refs.panel?.contains($event.target) && cerrar(false)"
@@ -206,6 +229,7 @@
     <button
         type="button"
         x-ref="boton"
+        aria-controls="{{ $lista }}"
         x-on:click="menu ? cerrar() : abrir()"
         x-on:keydown.arrow-down.prevent="abrir()"
         x-on:keydown.arrow-left.prevent="mover(-1)"
@@ -253,6 +277,8 @@
             <div
                 x-ref="lista"
                 role="listbox"
+                id="{{ $lista }}"
+                aria-label="{{ $attributes->get('aria-label') ?? __('zygma-ui::day-picker.choose') }}"
                 tabindex="-1"
                 x-bind:aria-activedescendant="$id('zygma-day-picker-opcion') + '-' + activo"
                 x-on:keydown="teclas($event)"
@@ -288,6 +314,7 @@
                 x-ref="personal"
                 x-on:pick="borrador = $event.detail; aplicarPersonal()"
                 x-on:keydown.escape.stop.prevent="cerrar()"
+                x-on:keydown.tab="tabFuera($event, $refs.boton)"
                 class="space-y-1 p-1.5"
             >
                 <x-zygma-calendar x-model="borrador" :min="$min" :max="$max" :today="$config['today']" autofocus bleed />
@@ -299,4 +326,6 @@
         </template>
     </div>
     </template>
+
+    {{ \Zygma\Ui\Support\ConfigEnScript::script($config) }}
 </div>

@@ -1,0 +1,573 @@
+/*
+ * El toast de zygma-ui: <x-zygma-toast>, puesto una vez en el layout.
+ *
+ * El comportamiento es una pila —el más nuevo al frente y hasta dos asomando,
+ * que se despliega con el puntero, con Tab o con un toque— y el aspecto,
+ * «Azulejo y filo»: el panel mate; el icono en un distintivo con la receta de
+ * zygma-tile, que lleva el tono entero, da su luz y se vacía; un borde que
+ * capta la luz, y una vuelta de luz al entrar.
+ *
+ * Tres reglas que la hoja sostiene:
+ *
+ *   - El tono vive en el azulejo. El borde y el filo son neutros; solo la
+ *     esquina del azulejo toma un 30 % del tono, que es su luz en el borde
+ *     que tiene más cerca.
+ *   - El reloj es uno y se lee en dos sitios. El filo de arriba se cierra y
+ *     el nivel del azulejo baja con la misma duración (`--zygma-toast-dura`),
+ *     la misma pausa (`--zygma-toast-reloj`) y la misma curva lineal. Si una
+ *     de las dos animaciones cambia, cambia la otra.
+ *   - Se anima `transform` —con `translate` y `scale`— y `opacity`. Las dos
+ *     excepciones son la vuelta de luz, que gira el ángulo de un cónico y
+ *     pinta durante un segundo al entrar, y el alto de una capa al plegarse
+ *     la pila, que va `absolute` y no recoloca nada.
+ *
+ * Dónde cuelga lo decide el layout con `--zygma-toast-top`: lo que mida su
+ * navbar y un respiro. La marca de agua es opcional: `--zygma-toast-mark`, que
+ * escribe el prop `mark` o la hoja de la aplicación.
+ *
+ * Contrato: --ui-panel, --ui-line, --ui-line-strong, --ui-content,
+ * --ui-content-muted, --ui-content-subtle, --ui-relief, --ui-glint-edge,
+ * --ui-primary-500 y los cuatro tonos, --ui-success, --ui-danger, --ui-warning
+ * y --ui-info.
+ */
+
+/* El ángulo de la vuelta de luz, registrado para poder animarlo. Es Baseline
+ * «newly available»: sin él la luz no viaja, se enciende en la esquina del
+ * azulejo —su valor inicial— y se apaga ahí. */
+@property --zygma-toast-giro {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: -75.7deg;
+}
+
+/* ── El visor ──
+   Fijo, arriba a la derecha. No estorba: solo la pila con toasts recibe el
+   puntero. Va por encima de un diálogo (z-50): un toast puede salir justo
+   cuando uno se cierra. */
+.zygma-toast {
+    position: fixed;
+    inset: var(--zygma-toast-top, 1rem) 0 auto;
+    z-index: 60;
+    display: flex;
+    justify-content: flex-end;
+    padding-inline: 1rem;
+    pointer-events: none;
+}
+
+.zygma-toast-pila {
+    position: relative;
+    width: 100%;
+    max-width: 24rem;
+}
+
+.zygma-toast-viva {
+    pointer-events: auto;
+}
+
+/* ── La pila ──
+   Cada capa se coloca con `transform` desde el motor y la tarjeta de atrás
+   toma el alto de la del frente y esconde su contenido: queda la silueta. Se
+   acomoda en cascada: cada capa sale 35 ms después que la de delante. */
+.zygma-toast-capa {
+    position: absolute;
+    inset: 0 0 auto;
+    transform-origin: 50% 100%;
+    transition: transform 0.38s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--zygma-toast-puesto, 0) * 35ms);
+}
+
+/* Dos textos a media opacidad uno encima de otro se leen como un error. La
+ * que pasa atrás apaga su contenido ya, antes de que la nueva la tape; la
+ * que pasa al frente espera 100 ms a que la que se va se aclare. */
+.zygma-toast-cuerpo {
+    --zygma-toast-dura: 1s;
+    --zygma-toast-reloj: paused;
+    position: relative;
+    z-index: 1;
+    transition: opacity 0.2s ease-out 0.1s;
+}
+
+.zygma-toast-fondo .zygma-toast-cuerpo {
+    opacity: 0;
+    transition: opacity 0.1s ease-in;
+}
+
+/* ── La tarjeta ── */
+.zygma-toast-tarjeta {
+    --zygma-toast-r: var(--ui-relief, 0);
+    position: relative;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--ui-panel, #fff);
+    box-shadow:
+        0 10px 24px -10px rgb(0 0 0 / calc(0.22 * var(--zygma-toast-r))),
+        0 2px 5px -2px rgb(0 0 0 / calc(0.12 * var(--zygma-toast-r)));
+    pointer-events: auto;
+    transition: height 0.34s cubic-bezier(0.16, 1, 0.3, 1);
+    animation: zygma-toast-entra 0.3s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.zygma-toast-tarjeta[data-tone="success"] { --zygma-toast-tono: var(--ui-success, #15803d); }
+.zygma-toast-tarjeta[data-tone="error"] { --zygma-toast-tono: var(--ui-danger, #dc2626); }
+.zygma-toast-tarjeta[data-tone="warning"] { --zygma-toast-tono: var(--ui-warning, #b45309); }
+.zygma-toast-tarjeta[data-tone="info"] { --zygma-toast-tono: var(--ui-info, #2563eb); }
+
+/* El borde, y encima la luz que da la vuelta: los dos son un fondo recortado
+ * al grosor del borde con una máscara, y no un `border`, que le quitaría 2 px
+ * al alto que el motor fija. */
+.zygma-toast-tarjeta::before,
+.zygma-toast-luz {
+    position: absolute;
+    inset: 0;
+    border-radius: 0.75rem;
+    pointer-events: none;
+    -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+
+.zygma-toast-tarjeta::before {
+    content: "";
+    z-index: 0;
+    padding: 1px;
+    background: linear-gradient(
+        128deg,
+        color-mix(in srgb, var(--zygma-toast-tono, var(--ui-line-strong, #a6a4a2)) 30%, var(--ui-line-strong, #a6a4a2)) 0%,
+        var(--ui-line-strong, #a6a4a2) 24%,
+        var(--ui-line, #d4d2cf) 100%
+    );
+}
+
+.zygma-toast-luz {
+    z-index: -1;
+    padding: 1.5px;
+    opacity: 0;
+    background: conic-gradient(
+        from var(--zygma-toast-giro, -75.7deg),
+        transparent 0deg 270deg,
+        color-mix(in srgb, var(--zygma-toast-tono, transparent) 55%, transparent) 332deg,
+        color-mix(in srgb, var(--zygma-toast-tono, transparent) 90%, transparent) 356deg,
+        transparent 360deg
+    );
+    animation: zygma-toast-vuelta 1s linear 0.26s;
+}
+
+/* La marca de agua: desbordada a la derecha y al 9 %, que es el techo con el
+ * que la × de encima sigue en 4,8:1. Sin `--zygma-toast-mark` no hay marca, y
+ * las siluetas de atrás no la llevan. */
+.zygma-toast-tarjeta::after {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    top: 50%;
+    right: -1rem;
+    translate: 0 -50%;
+    width: 7.5rem;
+    aspect-ratio: 1;
+    background: var(--zygma-toast-mark, none) no-repeat center / contain;
+    opacity: 0.09;
+    pointer-events: none;
+    transition: opacity 0.15s;
+}
+
+.zygma-toast-fondo .zygma-toast-tarjeta::after {
+    opacity: 0;
+}
+
+/* Lo que el azulejo ilumina: una luz radial al 9 % centrada en él, que muere
+ * a 153 px del borde, 100 px antes de la marca. */
+.zygma-toast-cuerpo::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(
+        11rem 6rem at 1.875rem 1.875rem,
+        color-mix(in srgb, var(--zygma-toast-tono, transparent) 9%, transparent) 0%,
+        transparent 70%
+    );
+    animation: zygma-toast-funde 0.6s ease-out 0.14s backwards;
+}
+
+.zygma-toast-fila {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.875rem;
+}
+
+/* ── El azulejo ──
+   La receta de zygma-tile en `sm`, con la luz arriba a la izquierda. Todo sale
+   de `currentColor`, que es el tono. Se enciende al posarse la tarjeta. */
+.zygma-toast-azulejo {
+    position: relative;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    /* Centrado contra las dos líneas del texto, que miden 42 px. */
+    margin-block: 0.3125rem;
+    border: 1px solid color-mix(in srgb, currentColor 45%, transparent);
+    border-radius: 0.5rem;
+    color: var(--zygma-toast-tono, var(--ui-content-muted, #4b4a48));
+    background:
+        radial-gradient(
+            circle at calc(22% + 67.2% * var(--zygma-toast-r)) calc(22% + 67.2% * var(--zygma-toast-r)),
+            color-mix(in srgb, currentColor 28%, transparent) 0%,
+            color-mix(in srgb, currentColor 9%, transparent) 62%,
+            transparent 100%
+        ),
+        var(--ui-panel, #fff);
+    box-shadow:
+        inset 0 1px 0 var(--ui-glint-edge, transparent),
+        inset 1px 1px 0 rgb(255 255 255 / calc(0.9 * var(--zygma-toast-r))),
+        1px 1px 2px color-mix(in srgb, currentColor calc(22% * var(--zygma-toast-r)), transparent);
+    animation: zygma-toast-prende 0.42s cubic-bezier(0.16, 1, 0.3, 1) 0.14s backwards;
+}
+
+/* Van los cuatro glifos y se ve el del tono. */
+.zygma-toast-azulejo > svg {
+    position: relative;
+    display: none;
+    width: 1rem;
+    height: 1rem;
+}
+
+.zygma-toast-tarjeta[data-tone="success"] [data-glifo="success"],
+.zygma-toast-tarjeta[data-tone="error"] [data-glifo="error"],
+.zygma-toast-tarjeta[data-tone="warning"] [data-glifo="warning"],
+.zygma-toast-tarjeta[data-tone="info"] [data-glifo="info"] {
+    display: block;
+}
+
+/* El nivel: un recorte con la forma del azulejo y dentro la tinta, que baja.
+ * Es el mismo reloj que el filo.
+ *
+ * La tinta va contra la luz del azulejo, que en oscuro nace arriba y en claro
+ * se va abajo: del 12 al 18 % en oscuro y del 18 al 10 % en claro. Con el
+ * azulejo lleno el icono queda en 3,3:1 como poco, medido en los cuatro tonos
+ * y los dos temas.
+ *
+ * El menisco son dos marcas de 5 px en las paredes y no una raya entera: una
+ * raya cruza el glifo y en esa fila lo deja a 2:1. El glifo empieza a 7 px de
+ * cada pared y no las toca. */
+.zygma-toast-nivel {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    border-radius: calc(0.5rem - 1px);
+}
+
+.zygma-toast-nivel > span {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, currentColor 60%, transparent) 0,
+            transparent 0.3125rem calc(100% - 0.3125rem),
+            color-mix(in srgb, currentColor 60%, transparent) 100%
+        ) top / 100% 1px no-repeat,
+        linear-gradient(
+            to bottom,
+            color-mix(in srgb, currentColor calc(12% + 6% * var(--zygma-toast-r)), transparent),
+            color-mix(in srgb, currentColor calc(18% - 8% * var(--zygma-toast-r)), transparent)
+        );
+    animation: zygma-toast-baja var(--zygma-toast-dura) linear forwards;
+    animation-play-state: var(--zygma-toast-reloj);
+}
+
+/* ── El filo ──
+   Cuenta el tiempo: se cierra hacia el centro. Neutro, y más denso hacia un
+   lado para que no sea una raya: sale del gris del texto terciario y llega,
+   en claro, al del secundario —el del texto sería una raya negra— y, en
+   oscuro, a medio camino del del texto, que ahí es un brillo. Lleva dos
+   animaciones: la cuenta, que el reloj detiene, y el fundido con el que lo
+   deja encendido la luz al pasar, que no se detiene con él. */
+.zygma-toast-filo {
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    pointer-events: none;
+    background: linear-gradient(
+        90deg,
+        transparent,
+        var(--ui-content-subtle, #666462) 30%,
+        color-mix(in srgb, var(--ui-content-muted, #4b4a48) calc(50% + 50% * var(--zygma-toast-r)), var(--ui-content, #1c1b1a)) 70%,
+        transparent
+    );
+    animation:
+        zygma-toast-cierra var(--zygma-toast-dura) linear forwards,
+        zygma-toast-funde 0.45s ease-out 0.3s backwards;
+    animation-play-state: var(--zygma-toast-reloj), running;
+}
+
+/* ── El cierre ──
+   32 px de zona con un icono de 16, sin mover la composición. */
+.zygma-toast-cerrar {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin: -0.5rem;
+    padding: 0.5rem;
+    border-radius: 0.375rem;
+    color: var(--ui-content-subtle, #666462);
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.zygma-toast-cerrar:hover {
+    color: var(--ui-content, #1c1b1a);
+}
+
+.zygma-toast-cerrar > svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.zygma-toast-todos {
+    position: absolute;
+    right: 0;
+    padding: 0.25rem 0.625rem;
+    border-radius: 9999px;
+    background: var(--ui-panel, #fff);
+    box-shadow:
+        0 0 0 1px color-mix(in srgb, var(--ui-line-strong, #a6a4a2) calc(100% - 100% * var(--ui-relief, 0)), transparent),
+        0 1px 3px rgb(0 0 0 / calc(0.1 * var(--ui-relief, 0))),
+        0 1px 2px -1px rgb(0 0 0 / calc(0.1 * var(--ui-relief, 0)));
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.75rem;
+    font-weight: 500;
+    line-height: 1rem;
+    cursor: pointer;
+    pointer-events: auto;
+    transition: color 0.15s;
+}
+
+.zygma-toast-todos:hover {
+    color: var(--ui-content, #1c1b1a);
+}
+
+/* ── Los recientes ──
+   La lista se abre en el sitio de la pila. La abre <x-zygma-toast-trigger>,
+   que va en la barra de la aplicación: fijo al borde de la página, tapaba lo
+   que hubiera en ese borde. Cada recibo es una tarjeta del toast: el reloj,
+   sin estilo del motor, se queda quieto y lleno, y la luz da su vuelta al
+   abrirse.
+
+   La lista se muestra con `hidden` y no con x-show, que espera a un
+   requestAnimationFrame: el foco que se le manda llegaría antes. */
+.zygma-toast-recientes[hidden],
+.zygma-toast-insignia[hidden] {
+    display: none;
+}
+
+/* El disparador va en `@layer components`: una utilidad que la aplicación le
+   ponga gana. La insignia es neutra, porque el acento es selección y nunca
+   significa «reciente» (D18 de la app de origen). */
+@layer components {
+    .zygma-toast-trigger {
+        position: relative;
+        display: inline-flex;
+        flex: none;
+        align-items: center;
+        justify-content: center;
+        width: 2.25rem;
+        height: 2.25rem;
+        padding: 0;
+        border: 1px solid var(--ui-line, #d4d2cf);
+        border-radius: 0.5rem;
+        background: var(--ui-panel, #fff);
+        color: var(--ui-content-subtle, #666462);
+        cursor: pointer;
+        transition:
+            border-color 120ms,
+            box-shadow 120ms,
+            color 120ms;
+    }
+
+    .zygma-toast-trigger:hover {
+        border-color: var(--ui-line-strong, #a6a4a2);
+        color: var(--ui-content-muted, #4b4a48);
+    }
+
+    .zygma-toast-trigger:focus-visible {
+        outline: none;
+        border-color: var(--ui-primary-500, #c44000);
+        box-shadow: 0 0 0 3px
+            color-mix(in oklab, var(--ui-primary-500, #c44000) 22%, transparent);
+    }
+
+    .zygma-toast-trigger > svg {
+        width: 1rem;
+        height: 1rem;
+    }
+
+    /* Un círculo de 18 px hasta dos cifras; «+99» lo estira a una píldora. */
+    .zygma-toast-insignia {
+        position: absolute;
+        top: -0.375rem;
+        right: -0.375rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 1.125rem;
+        height: 1.125rem;
+        padding-inline: 0.25rem;
+        border: 1px solid var(--ui-line, #d4d2cf);
+        border-radius: 9999px;
+        background: var(--ui-panel, #fff);
+        color: var(--ui-content-muted, #4b4a48);
+        font-size: 0.625rem;
+        font-weight: 600;
+        line-height: 1;
+        font-variant-numeric: tabular-nums;
+    }
+}
+
+.zygma-toast-recientes {
+    position: absolute;
+    top: 0;
+    right: 1rem;
+    width: calc(100% - 2rem);
+    max-width: 24rem;
+    pointer-events: auto;
+}
+
+.zygma-toast-recientes-cabeza {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0 0.25rem 0.5rem;
+}
+
+.zygma-toast-recientes-cabeza > p {
+    margin-right: auto;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+}
+
+.zygma-toast-vaciar {
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: color 0.15s;
+}
+
+.zygma-toast-vaciar:hover {
+    color: var(--ui-content, #1c1b1a);
+}
+
+.zygma-toast-recientes-cabeza > .zygma-toast-cerrar {
+    margin: -0.5rem -0.25rem -0.5rem -0.5rem;
+}
+
+/* Sin barra horizontal: la tarjeta entra desde la derecha. */
+.zygma-toast-lista {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 70vh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden auto;
+    list-style: none;
+}
+
+.zygma-toast-vacio {
+    padding: 0.75rem 1rem;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+}
+
+.zygma-toast-hace {
+    margin-top: 0.25rem;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+}
+
+/* ── Irse ──
+   La que se va lleva su propio fundido —y va por delante, que lo decide el
+   motor— para que su salida se vea: sale por donde vino. No toma clics: la
+   tarjeta enciende el puntero y hay que apagárselo a ella también, o se
+   come el que iba a lo que queda debajo. */
+.zygma-toast-sale,
+.zygma-toast-sale .zygma-toast-tarjeta {
+    pointer-events: none;
+}
+
+.zygma-toast-sale .zygma-toast-tarjeta {
+    animation: zygma-toast-sale 0.22s cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+/* ── Movimiento reducido ──
+   Entrar y salir son un fundido de 100 ms: la tarjeta no llega desde el
+   borde, el azulejo no crece, la luz no da la vuelta y la pila cambia de
+   golpe. El filo está desde el principio, y él y el nivel siguen contando:
+   son información, no adorno. */
+@media (prefers-reduced-motion: reduce) {
+    .zygma-toast-tarjeta {
+        animation: zygma-toast-funde 0.1s linear backwards;
+    }
+
+    .zygma-toast-sale .zygma-toast-tarjeta {
+        animation: zygma-toast-se-funde 0.1s linear forwards;
+    }
+
+    .zygma-toast-azulejo,
+    .zygma-toast-luz,
+    .zygma-toast-cuerpo::before {
+        animation: none;
+    }
+
+    .zygma-toast-filo {
+        animation: zygma-toast-cierra var(--zygma-toast-dura) linear forwards;
+        animation-play-state: var(--zygma-toast-reloj);
+    }
+
+    .zygma-toast-capa,
+    .zygma-toast-tarjeta,
+    .zygma-toast-cuerpo,
+    .zygma-toast-fondo .zygma-toast-cuerpo {
+        transition: none;
+    }
+}
+
+@keyframes zygma-toast-se-funde { to { opacity: 0; } }
+@keyframes zygma-toast-entra { from { opacity: 0; translate: 1.25rem 0; } }
+@keyframes zygma-toast-prende { from { opacity: 0; scale: 0.7; } }
+@keyframes zygma-toast-funde { from { opacity: 0; } }
+@keyframes zygma-toast-sale { to { opacity: 0; translate: 1rem 0; } }
+@keyframes zygma-toast-cierra { to { transform: scaleX(0); } }
+@keyframes zygma-toast-baja { to { translate: 0 100%; } }
+
+/* Un cónico gira por ángulo y no por distancia: en una caja apaisada la luz
+ * cruzaría las esquinas de un latigazo y se arrastraría por el medio de los
+ * lados largos. Las paradas van cada dieciseisavo del perímetro de una
+ * tarjeta de 384 × 70, con el ángulo que le toca a cada una, y así el paso es
+ * constante. */
+@keyframes zygma-toast-vuelta {
+    0% { --zygma-toast-giro: -75.7deg; opacity: 0; }
+    6.25% { --zygma-toast-giro: -71.5deg; }
+    12.5% { --zygma-toast-giro: -62deg; opacity: 1; }
+    18.75% { --zygma-toast-giro: -27.9deg; }
+    25% { --zygma-toast-giro: 49deg; }
+    31.25% { --zygma-toast-giro: 73.1deg; }
+    37.5% { --zygma-toast-giro: 80.7deg; }
+    43.75% { --zygma-toast-giro: 87.5deg; }
+    50% { --zygma-toast-giro: 104.3deg; }
+    56.25% { --zygma-toast-giro: 108.5deg; }
+    62.5% { --zygma-toast-giro: 118deg; }
+    68.75% { --zygma-toast-giro: 152.1deg; }
+    75% { --zygma-toast-giro: 229deg; opacity: 1; }
+    81.25% { --zygma-toast-giro: 253.1deg; }
+    87.5% { --zygma-toast-giro: 260.7deg; }
+    93.75% { --zygma-toast-giro: 267.5deg; }
+    100% { --zygma-toast-giro: 284.3deg; opacity: 0; }
+}

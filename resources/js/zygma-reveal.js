@@ -152,7 +152,10 @@
         }
 
         function pintar(ahora) {
-            if (!ancho || !alto) return;
+            if (!ancho || !alto) {
+                animando = false;
+                return estado();
+            }
 
             ctx.clearRect(0, 0, ancho, alto);
 
@@ -217,13 +220,17 @@
             requestAnimationFrame(pintar);
         }
 
+        // Quieto, una pasada; en movimiento, el bucle, que arrancar() no
+        // duplica. Pintar a mano un lienzo que se mueve abría otro bucle cada
+        // vez: con un resize o un cambio de tema iban sumándose.
         function repintar() {
-            if (! animando) pintar(performance.now());
+            if (quieto) pintar(performance.now());
+            else arrancar();
         }
 
         // Igual que en la trama: el bucle arranca con lo que haya, y si la
         // máscara llega después solo cambia lo que se dibuja.
-        if (medir()) { arrancar(); repintar(); }
+        if (medir()) repintar();
 
         mascara.onload = function () {
             hayMascara = true;

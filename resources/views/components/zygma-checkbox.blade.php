@@ -10,7 +10,7 @@
     consentimiento. Varias casillas sobre un mismo array van dentro de
     x-zygma-checkbox.group, que les pone nombre y pinta su error una sola vez.
 
-    Para encender algo que cambia la pantalla, un interruptor y no esto.
+    Para encender algo que se aplica al pulsar, x-zygma-switch y no esto.
 
     Con `cell` es la casilla de una celda de captura (DUI-37): la caja de 16
     px, sin rótulo ni anillo —el foco es de la celda, y su recuadro el único—
@@ -34,29 +34,17 @@
 ])
 
 @php
-    $campoDelModelo = null;
-
-    foreach ($attributes->getAttributes() as $clave => $valor) {
-        if ($clave === 'wire:model' || str_starts_with($clave, 'wire:model.')) {
-            $campoDelModelo = $valor;
-
-            break;
-        }
-    }
-
-    // El id sale del dato —y del `value`, que distingue a las casillas de un
-    // mismo array— y no del azar: uno nuevo en cada render hacía que el morph
-    // de Livewire tomara la casilla por otra y la reemplazara.
-    $uid = $id ?? 'zygma-checkbox-'.($campoDelModelo
-        ? Str::slug($campoDelModelo.' '.$attributes->get('value'))
-        : Str::random(6));
+    // El `value` entra en el id: distingue a las casillas de un mismo array.
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-checkbox', $id, $errors ?? null, distintivo: (string) $attributes->get('value'));
+    $campoDelModelo = $pieza->nombre;
+    $uid = $pieza->id;
 
     // Con `value` la casilla es una de varias sobre el mismo array: el error
     // es del grupo, y repetido bajo cada casilla sería una lista de avisos.
     $deUnaLista = $attributes->has('value');
 
     $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    $conError = $pieza->error !== null;
     $pintaError = $conError && ! $deUnaLista;
 
     $rotulo = $slot->isNotEmpty() ? $slot : $label;
@@ -77,13 +65,14 @@
 
 @if ($cell)
     {{-- El input, invisible, cubre la caja: el clic lo cambia de forma nativa
-         sin que tome el foco. --}}
+         sin que tome el foco. Con el dedo se sale 14 px por lado, hasta los 44
+         que pide un objetivo táctil, dentro del relleno del <td>. --}}
     <span {{ $attributes->only('class')->class('group/casilla relative inline-flex size-4 shrink-0 align-middle has-disabled:opacity-60') }}>
         <input
             type="checkbox"
             tabindex="-1"
             @if ($id) id="{{ $id }}" @endif
-            {{ $attributes->except('class')->class('absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed') }}
+            {{ $attributes->except('class')->class('absolute inset-0 m-0 size-full cursor-pointer opacity-0 disabled:cursor-not-allowed pointer-coarse:-inset-3.5 pointer-coarse:size-auto') }}
             x-on:mousedown.prevent="$el.parentElement.closest('[tabindex]')?.focus()"
             @if ($conError) aria-invalid="true" @endif
         >

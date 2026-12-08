@@ -6,6 +6,9 @@ namespace Zygma\Ui\Tests\Unit;
 
 use Zygma\Ui\Tests\TestCase;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\View;
+use Illuminate\Support\MessageBag;
+use Illuminate\Support\ViewErrorBag;
 
 /**
  * `<x-zygma-fold>` se comprueba por lo que renderiza: qué papel ARIA declara,
@@ -243,5 +246,48 @@ class FoldTest extends TestCase
 
         $this->assertStringContainsString('searchUsing: null', $sinElla);
         $this->assertStringContainsString('x-model="search"', $sinElla);
+    }
+
+    /**
+     * Escape pasa por `escape()`, que solo lo corta con la lista abierta:
+     * cerrado tiene que llegar al diálogo o al slide que contiene el pliegue.
+     */
+    public function test_escape_solo_se_corta_con_la_lista_abierta(): void
+    {
+        $html = $this->render('<x-zygma-fold :options="[\'a\' => \'A\']" />');
+
+        $this->assertStringNotContainsString('keydown.escape.stop', $html);
+        $this->assertStringContainsString('@keydown.escape="escape($event)"', $html);
+    }
+
+    /** `$errors` lo comparte un middleware con `View::share`; se imita igual. */
+    private function conError(string $campo, string $blade): string
+    {
+        $bolsa = new ViewErrorBag;
+        $bolsa->put('default', new MessageBag([$campo => ['Elige una marca.']]));
+
+        View::share('errors', $bolsa);
+
+        try {
+            return $this->render($blade);
+        } finally {
+            View::share('errors', new ViewErrorBag);
+        }
+    }
+
+    /**
+     * Un `wire:model` con modificadores encadenados va al elemento de Alpine,
+     * una sola vez. Antes se quedaba en la raíz, bajo `wire:ignore`, y el
+     * pliegue no se enlazaba.
+     */
+    public function test_un_wire_model_con_modificadores_encadenados_llega_al_enlace(): void
+    {
+        $blade = '<x-zygma-fold wire:model.live.debounce.300ms="marca" :options="[\'a\' => \'A\']" />';
+        $html = $this->render($blade);
+
+        $this->assertSame(1, substr_count($html, 'wire:model.live.debounce.300ms="marca"'));
+        $this->assertMatchesRegularExpression('/x-data="zygmaFold\(.*?wire:model\.live\.debounce\.300ms="marca"/s', $html);
+        $this->assertStringContainsString('id="zygma-fold-marca-btn"', $html);
+        $this->assertStringContainsString('border-danger', $this->conError('marca', $blade));
     }
 }

@@ -82,9 +82,7 @@
 <div {{ $attributes->class(['zygma-empty', 'flex flex-col items-center text-center' => $hayContenido, $chico ? 'gap-2.5' : 'gap-4' => $hayContenido]) }} data-cause="{{ $cause }}">
     {{-- Con nombre: el desplegable la pone antes que su panel, que va al
          body, y así la de aquí no se repite dentro del panel. --}}
-    @once('zygma-ui.empty-styles')
-        <style>{!! app('zygma-ui.empty-styles') !!}</style>
-    @endonce
+    @include('zygma-ui::parts.hojas.empty')
 
     <svg viewBox="0 0 128 76" @if ($chico) width="120" height="71" @else width="200" height="119" @endif @class(['block shrink-0 overflow-visible', 'h-[71px] w-30' => $chico, 'h-[119px] w-50' => ! $chico]) fill="none" aria-hidden="true">
         @if ($drawing === 'stamps')

@@ -24,6 +24,12 @@
     // las dos formas sin mantener dos plantillas. Entra creciendo desde el
     // centro en vez de deslizarse desde el costado.
     'modal' => false,
+    // A sangre: el cuerpo sin relleno, para lo que tiene que llegar de borde
+    // a borde, como las secciones de x-zygma-inspector en una vista rápida.
+    // Arriba lleva un filete, que separa la cabecera de la primera franja, y
+    // deja en `--zygma-gutter` la sangría de la cabecera, 1.25rem: lo que va
+    // dentro la lee para alinear sus iconos y sus textos con el azulejo.
+    'flush' => false,
 ])
 
 @php
@@ -117,9 +123,7 @@
             'items-start p-4' => ! $modal && ! $alCostado,
         ])
     >
-        @once
-            <style>{!! app('zygma-ui.dialog-styles') !!}</style>
-        @endonce
+        @include('zygma-ui::parts.hojas.dialog')
 
         <div
             x-show="visible"
@@ -219,7 +223,11 @@
             {{-- El cuerpo se desplaza por dentro, no la página: un panel a todo
                  el alto cuyo contenido empuja el documento deja el título fuera
                  de la pantalla justo cuando hace falta para saber qué se lee. --}}
-            <div class="min-h-0 flex-1 overflow-y-auto px-5 pb-5 pt-3.5">
+            <div @class([
+                'min-h-0 flex-1 overflow-y-auto',
+                'px-5 pb-5 pt-3.5' => ! $flush,
+                'border-t border-line [--zygma-gutter:1.25rem]' => $flush,
+            ])>
                 {{ $slot }}
             </div>
 

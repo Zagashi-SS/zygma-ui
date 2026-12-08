@@ -13,6 +13,11 @@
  * `x-data` y no por un global: las traducciones viven en PHP, no en el bundle.
  */
 (function () {
+  // El catálogo llega normalizado a cadenas desde PHP, y el dato no siempre:
+  // users y roles siguen en enteros. Se compara como texto para que el 5 de
+  // `public ?int $userId` sea la opción «5».
+  const mismo = (a, b) => String(a) === String(b);
+
   function register(Alpine) {
     if (Alpine.__zygmaFold) return;
     Alpine.__zygmaFold = true;
@@ -69,7 +74,8 @@
         },
 
         optionOf(value) {
-          return this.options.find((o) => o.value === value) ?? this.picked[value] ?? null;
+          if (value === null || value === undefined) return null;
+          return this.options.find((o) => mismo(o.value, value)) ?? this.picked[value] ?? null;
         },
 
         /**
@@ -128,7 +134,9 @@
         },
 
         isChosen(value) {
-          return this.multiple ? this.chosen.includes(value) : this.chosen === value;
+          return this.multiple
+            ? this.chosen.some((uno) => mismo(uno, value))
+            : this.chosen !== null && mismo(this.chosen, value);
         },
 
         toggle() {
@@ -160,6 +168,15 @@
           this.open = false;
           this.search = "";
           if (devolverFoco) this.$refs.trigger?.focus();
+        },
+
+        // Solo con la lista abierta se queda con Escape. Cerrada lo deja
+        // pasar, como el select: lo oye el diálogo, el slide o el inspector
+        // que contiene el pliegue, que se cierran con Escape desde `window`.
+        escape(event) {
+          if (!this.open) return;
+          event.stopPropagation();
+          this.close(true);
         },
 
         move(delta) {
@@ -204,7 +221,7 @@
           // Una copia nueva y no un push: Livewire no ve la mutación de un
           // array en sitio, y el filtro se quedaría sin enterarse.
           this.model = this.isChosen(item.value)
-            ? this.chosen.filter((uno) => uno !== item.value)
+            ? this.chosen.filter((uno) => !mismo(uno, item.value))
             : [...this.chosen, item.value];
         },
 

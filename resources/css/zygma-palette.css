@@ -1,0 +1,845 @@
+/*
+ * La paleta de búsqueda de <x-zygma-palette> y su disparador: el diálogo, el
+ * campo, la lista, la respuesta de la IA y el pie de teclas (DUI-72).
+ *
+ * Va en `@layer components`, así que una utilidad que la aplicación ponga en
+ * el disparador gana. Por lo mismo, ningún elemento de dentro lleva
+ * utilidades de borde o fondo: el estado activo se pinta aquí y una utilidad
+ * se lo comería.
+ *
+ * Cada fila tiene la forma de un tema del panel lateral: un panel chico con
+ * la luz de la esquina (las clases de `x-zygma-panel`), el icono en su cuadro
+ * (las de `x-zygma-tile`), título y subtítulo, y la insignia a ancho fijo.
+ *
+ * Dos reglas de la app de origen mandan aquí. D18: el acento es selección, la fila
+ * activa y el foco del campo; nunca significa «reciente» ni un estado. Y el
+ * tinte que se desvanece: la luz de la fila sale de la esquina y se apaga.
+ *
+ * Contrato: --ui-panel, --ui-panel-alt, --ui-canvas, --ui-line,
+ * --ui-line-strong, --ui-content, --ui-content-muted, --ui-content-subtle,
+ * --ui-primary-500, --ui-dialog-backdrop.
+ */
+
+@layer components {
+  /* El diálogo */
+  .zygma-palette {
+    width: min(42rem, calc(100vw - 2rem));
+    max-width: none;
+    height: min(36rem, calc(100dvh - 7rem));
+    max-height: none;
+    margin: 5.5rem auto auto;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 1rem;
+    background: var(--ui-panel, #fff);
+    color: var(--ui-content, #1c1b1a);
+    box-shadow:
+      0 24px 60px -12px rgb(0 0 0 / 0.45),
+      0 0 0 1px rgb(0 0 0 / 0.04);
+  }
+
+  .zygma-palette[open] {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .zygma-palette::backdrop {
+    background: var(--ui-dialog-backdrop, rgb(0 0 0 / 0.45));
+    backdrop-filter: blur(3px);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .zygma-palette[open] {
+      animation: zygma-palette-in 140ms ease-out;
+    }
+
+    @keyframes zygma-palette-in {
+      from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.985);
+      }
+    }
+  }
+
+  /* En un teléfono es la pantalla entera: con el teclado abierto, un panel
+     flotante deja tres filas a la vista. */
+  @media (max-width: 639px) {
+    .zygma-palette {
+      width: 100vw;
+      height: 100dvh;
+      margin: 0;
+      border: 0;
+      border-radius: 0;
+    }
+  }
+
+  /* El campo */
+  .zygma-palette-head {
+    flex: none;
+    padding: 0.75rem 0.75rem 0.5rem;
+  }
+
+  .zygma-palette-field {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    min-height: 3rem;
+    padding: 0 0.875rem;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 0.75rem;
+    background: var(--ui-canvas, #e4e2e1);
+    transition:
+      border-color 120ms,
+      box-shadow 120ms;
+  }
+
+  .zygma-palette-field:focus-within {
+    border-color: var(--ui-primary-500, #c44000);
+    box-shadow: 0 0 0 3px
+      color-mix(in oklab, var(--ui-primary-500, #c44000) 22%, transparent);
+  }
+
+  /* 16 px: por debajo, iOS amplía la página al enfocar. */
+  .zygma-palette-input {
+    flex: 1;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ui-content, #1c1b1a);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    text-overflow: ellipsis;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .zygma-palette-input:focus {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+  }
+
+  .zygma-palette-input::placeholder {
+    color: var(--ui-content-subtle, #666462);
+  }
+
+  .zygma-palette-field-icon {
+    flex: none;
+    width: 1.125rem;
+    height: 1.125rem;
+    color: var(--ui-content-subtle, #666462);
+  }
+
+  .zygma-palette-field-key {
+    display: none;
+    flex: none;
+  }
+
+  .zygma-palette-cancel {
+    flex: none;
+    padding: 0.25rem 0.375rem;
+    border-radius: 0.375rem;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+  }
+
+  .zygma-palette-cancel:hover {
+    color: var(--ui-content, #1c1b1a);
+  }
+
+  @media (min-width: 640px) {
+    .zygma-palette-field-key {
+      display: inline-flex;
+    }
+
+    .zygma-palette-cancel {
+      display: none;
+    }
+  }
+
+  /* La ficha del alcance: dice dentro de qué se está buscando. */
+  .zygma-palette-scope {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.25rem;
+    max-width: 45%;
+    padding: 0.125rem 0.25rem 0.125rem 0.5rem;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 999px;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    white-space: nowrap;
+  }
+
+  .zygma-palette-scope-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .zygma-palette-scope button {
+    display: inline-flex;
+    flex: none;
+    padding: 0.125rem;
+    border-radius: 999px;
+    color: var(--ui-content-subtle, #666462);
+    cursor: pointer;
+  }
+
+  .zygma-palette-scope button:hover {
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+  }
+
+  .zygma-palette-scope svg {
+    width: 0.75rem;
+    height: 0.75rem;
+  }
+
+  /* El disparador: un botón con forma de campo. En un teléfono es solo el
+     icono, del tamaño de los demás botones de la barra. */
+  .zygma-palette-trigger {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    width: 2.25rem;
+    height: 2.25rem;
+    padding: 0;
+    border: 1px solid var(--ui-line, #d4d2cf);
+    border-radius: 0.5rem;
+    background: var(--ui-panel, #fff);
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 120ms,
+      box-shadow 120ms,
+      color 120ms;
+  }
+
+  .zygma-palette-trigger:hover {
+    border-color: var(--ui-line-strong, #a6a4a2);
+    color: var(--ui-content-muted, #4b4a48);
+  }
+
+  .zygma-palette-trigger:focus-visible {
+    outline: none;
+    border-color: var(--ui-primary-500, #c44000);
+    box-shadow: 0 0 0 3px
+      color-mix(in oklab, var(--ui-primary-500, #c44000) 22%, transparent);
+  }
+
+  .zygma-palette-trigger > svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+
+  .zygma-palette-trigger-label,
+  .zygma-palette-trigger-keys {
+    display: none;
+  }
+
+  @media (min-width: 640px) {
+    .zygma-palette-trigger {
+      justify-content: flex-start;
+      width: 12rem;
+      padding: 0 0.5rem 0 0.75rem;
+    }
+
+    .zygma-palette-trigger-label {
+      display: block;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .zygma-palette-trigger-keys {
+      display: inline-flex;
+      flex: none;
+      align-items: center;
+      gap: 0.25rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .zygma-palette-trigger {
+      width: 15rem;
+    }
+  }
+
+  /* El grande: el buscador de una página. Ocupa el ancho que le den y
+     enseña siempre su rótulo. Lleva dos clases para ganarle, a cualquier
+     ancho, a las medidas del de la barra. */
+  .zygma-palette-trigger.zygma-palette-trigger-lg {
+    justify-content: flex-start;
+    gap: 0.75rem;
+    width: 100%;
+    height: 3.5rem;
+    padding: 0 0.875rem 0 1rem;
+    border-color: var(--ui-line-strong, #a6a4a2);
+    border-radius: 0.875rem;
+  }
+
+  .zygma-palette-trigger-lg .zygma-palette-trigger-label {
+    display: block;
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 640px) {
+    .zygma-palette-trigger.zygma-palette-trigger-lg {
+      font-size: 1rem;
+      line-height: 1.5rem;
+    }
+  }
+
+  /* Lo que va debajo del campo cuando no hay respuesta: avisos y lista. */
+  .zygma-palette-results {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  /* La lista */
+  .zygma-palette-list {
+    flex: 1;
+    min-height: 0;
+    padding: 0 0 0.75rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: var(--ui-line-strong, #a6a4a2) transparent;
+    scrollbar-width: thin;
+  }
+
+  /* El rótulo de un grupo, como la cabecera de un submódulo en el panel
+     lateral: una franja con su icono en un cuadro teñido y la cuenta a la
+     derecha. Se queda arriba mientras pasan sus filas. */
+  .zygma-palette-label {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    margin: 0.75rem 0 0.625rem;
+    padding: 0.375rem 1.125rem;
+    border-block: 1px solid var(--ui-line, #d4d2cf);
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+  }
+
+  .zygma-palette-list > [role="group"]:first-child .zygma-palette-label {
+    margin-top: 0;
+    border-top: 0;
+  }
+
+  .zygma-palette-label-icon {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 0.375rem;
+    background: color-mix(in oklab, var(--ui-primary-500, #c44000) 12%, transparent);
+    color: var(--ui-primary-500, #c44000);
+  }
+
+  .zygma-palette-label-icon svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .zygma-palette-label-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zygma-palette-count {
+    flex: none;
+    margin-left: auto;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.75rem;
+    font-weight: 400;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* La fila: el panel chico. El fondo con la luz lo ponen las clases del
+     panel; aquí van el borde y el estado activo. */
+  .zygma-palette-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin: 0 0.75rem;
+    border: 1px solid var(--ui-line, #d4d2cf);
+    border-radius: 0.5rem;
+    transition:
+      border-color 120ms,
+      box-shadow 120ms;
+  }
+
+  .zygma-palette-row + .zygma-palette-row {
+    margin-top: 0.5rem;
+  }
+
+  .zygma-palette-row:hover {
+    border-color: var(--ui-line-strong, #a6a4a2);
+  }
+
+  .zygma-palette-row.zygma-palette-active {
+    border-color: var(--ui-primary-500, #c44000);
+    box-shadow: 0 0 0 3px
+      color-mix(in oklab, var(--ui-primary-500, #c44000) 18%, transparent);
+  }
+
+  /* Una hija va pegada a su madre, sin panel propio: una línea que cuelga
+     de ella y su texto. */
+  .zygma-palette-row.zygma-palette-nested {
+    margin-top: 0.25rem;
+    margin-left: 2.75rem;
+    border-color: transparent;
+    background: none;
+  }
+
+  .zygma-palette-row.zygma-palette-nested::before {
+    position: absolute;
+    top: -0.25rem;
+    bottom: 50%;
+    left: -1rem;
+    width: 0.625rem;
+    border-bottom: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-left: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-bottom-left-radius: 0.375rem;
+    content: "";
+  }
+
+  .zygma-palette-row.zygma-palette-nested.zygma-palette-active {
+    border-color: var(--ui-primary-500, #c44000);
+  }
+
+  /* «Ver los 12» y la pregunta a la IA tampoco son temas: sin luz. */
+  .zygma-palette-row.zygma-palette-plain {
+    background: none;
+  }
+
+  .zygma-palette-option {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    min-height: 3.5rem;
+    padding: 0.5rem 0.75rem;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    outline: none;
+  }
+
+  .zygma-palette-nested .zygma-palette-option,
+  .zygma-palette-plain .zygma-palette-option {
+    min-height: 2.5rem;
+    padding-block: 0.375rem;
+  }
+
+  .zygma-palette-option-text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .zygma-palette-option-line {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+    min-width: 0;
+  }
+
+  /* El código de una entrada, en su propia pieza y con la letra del código. */
+  .zygma-palette-code {
+    flex: none;
+    padding: 0 0.3125rem;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 0.3125rem;
+    color: var(--ui-content, #1c1b1a);
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1.125rem;
+  }
+
+  /* Lo tecleado va en negrita y a todo color, y el resto del título
+     atenuado. Sin acento: una coincidencia no es una selección. */
+  .zygma-palette-title {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zygma-palette-title.zygma-palette-whole,
+  .zygma-palette-active .zygma-palette-title {
+    color: var(--ui-content, #1c1b1a);
+  }
+
+  .zygma-palette-title mark,
+  .zygma-palette-snippet mark {
+    background: none;
+    color: var(--ui-content, #1c1b1a);
+    font-weight: 650;
+  }
+
+  .zygma-palette-sub {
+    overflow: hidden;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* El fragmento del texto ocupa hasta dos líneas: una sola corta la frase
+     antes de que se entienda de qué habla. */
+  .zygma-palette-snippet {
+    display: -webkit-box;
+    margin-top: 0.125rem;
+    white-space: normal;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+  }
+
+  /* La insignia, a ancho fijo como en el panel: así caen en columna. */
+  .zygma-palette-badge {
+    display: none;
+    flex: none;
+    width: 7rem;
+  }
+
+  .zygma-palette-badge > * {
+    width: 100%;
+    justify-content: center;
+  }
+
+  @media (min-width: 640px) {
+    .zygma-palette-badge {
+      display: flex;
+    }
+  }
+
+  .zygma-palette-small-icon {
+    display: inline-flex;
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+    color: var(--ui-content-subtle, #666462);
+  }
+
+  .zygma-palette-small-icon svg {
+    width: 100%;
+    height: 100%;
+  }
+
+  .zygma-palette-action {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 2rem;
+    height: 2rem;
+    margin-right: 0.375rem;
+    border-radius: 0.5rem;
+    color: var(--ui-content-subtle, #666462);
+    cursor: pointer;
+    opacity: 0;
+  }
+
+  .zygma-palette-row:hover .zygma-palette-action,
+  .zygma-palette-active .zygma-palette-action,
+  .zygma-palette-action[aria-pressed="true"] {
+    opacity: 1;
+  }
+
+  .zygma-palette-action:hover {
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+  }
+
+  .zygma-palette-action svg {
+    width: 0.9375rem;
+    height: 0.9375rem;
+  }
+
+  .zygma-palette-action[aria-pressed="true"] svg {
+    fill: currentColor;
+  }
+
+  @media (hover: none) {
+    .zygma-palette-action {
+      opacity: 1;
+    }
+  }
+
+  /* En un teléfono cada fila mide al menos 48 px, que es lo que pide un dedo. */
+  @media (max-width: 639px) {
+    .zygma-palette-nested .zygma-palette-option,
+    .zygma-palette-plain .zygma-palette-option {
+      min-height: 3rem;
+    }
+
+    .zygma-palette-action {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+  }
+
+  /* Lo que se dice cuando no hay lista que enseñar */
+  .zygma-palette-notice {
+    padding: 0.5rem 1.125rem 0;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
+
+  .zygma-palette-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 1rem 1.5rem 0.75rem;
+    text-align: center;
+  }
+
+  .zygma-palette-empty-title {
+    color: var(--ui-content, #1c1b1a);
+    font-size: 0.875rem;
+    font-weight: 500;
+    overflow-wrap: anywhere;
+  }
+
+  .zygma-palette-empty-sub {
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.75rem;
+  }
+
+  /* La respuesta de la IA: ocupa el sitio de la lista. */
+  .zygma-palette-answer {
+    flex: 1;
+    min-height: 0;
+    padding: 0.25rem 1.125rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .zygma-palette-answer-head {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .zygma-palette-back {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.5rem 0.25rem 0.375rem;
+    border-radius: 0.375rem;
+    color: var(--ui-content-muted, #4b4a48);
+    font-size: 0.8125rem;
+    cursor: pointer;
+  }
+
+  .zygma-palette-back:hover {
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+  }
+
+  .zygma-palette-back svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .zygma-palette-answer-q {
+    min-width: 0;
+    overflow: hidden;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.8125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .zygma-palette-answer-text {
+    color: var(--ui-content, #1c1b1a);
+    font-size: 0.9375rem;
+    line-height: 1.65;
+    white-space: pre-line;
+    overflow-wrap: anywhere;
+  }
+
+  .zygma-palette-answer[data-status="streaming"]
+    .zygma-palette-answer-text::after {
+    display: inline-block;
+    width: 0.45em;
+    height: 1em;
+    margin-left: 0.125rem;
+    background: currentColor;
+    content: "";
+    opacity: 0.45;
+    vertical-align: -0.125em;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .zygma-palette-answer[data-status="streaming"]
+      .zygma-palette-answer-text::after {
+      animation: zygma-palette-caret 1s steps(2) infinite;
+    }
+
+    @keyframes zygma-palette-caret {
+      to {
+        opacity: 0;
+      }
+    }
+  }
+
+  /* Una cita es un enlace a su fuente, en una pieza del tamaño del texto. */
+  .zygma-palette-cite {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    margin: 0 0.125rem;
+    padding: 0 0.25rem;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 0.3125rem;
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    line-height: 1;
+    text-decoration: none;
+    vertical-align: 0.125em;
+  }
+
+  .zygma-palette-cite:hover,
+  .zygma-palette-cite:focus-visible {
+    border-color: var(--ui-primary-500, #c44000);
+    outline: none;
+  }
+
+  /* Mientras llega la primera palabra: tres líneas que esperan. */
+  .zygma-palette-wait {
+    display: grid;
+    gap: 0.5rem;
+  }
+
+  .zygma-palette-wait span {
+    height: 0.75rem;
+    border-radius: 999px;
+    background: var(--ui-panel-alt, #e6e4e1);
+  }
+
+  .zygma-palette-wait span:nth-child(2) {
+    width: 85%;
+  }
+
+  .zygma-palette-wait span:nth-child(3) {
+    width: 60%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .zygma-palette-wait span {
+      animation: zygma-palette-wait 1.2s ease-in-out infinite alternate;
+    }
+
+    @keyframes zygma-palette-wait {
+      to {
+        opacity: 0.45;
+      }
+    }
+  }
+
+  .zygma-palette-answer-error {
+    padding: 0.75rem 0.875rem;
+    border: 1px solid var(--ui-line-strong, #a6a4a2);
+    border-radius: 0.5rem;
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content, #1c1b1a);
+    font-size: 0.875rem;
+  }
+
+  .zygma-palette-sources {
+    margin: 1.25rem -1.125rem 0;
+  }
+
+  .zygma-palette-sources .zygma-palette-label {
+    position: static;
+    margin-top: 0;
+  }
+
+  .zygma-palette-note {
+    margin-top: 1rem;
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.75rem;
+  }
+
+  /* El pie de teclas. En un teléfono no sale. */
+  .zygma-palette-foot {
+    display: none;
+    flex: none;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem 1rem;
+    padding: 0.5rem 1rem;
+    border-top: 1px solid var(--ui-line, #d4d2cf);
+    background: var(--ui-panel-alt, #e6e4e1);
+    color: var(--ui-content-subtle, #666462);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+  }
+
+  .zygma-palette-foot > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3125rem;
+    white-space: nowrap;
+  }
+
+  .zygma-palette-foot > .zygma-palette-foot-end {
+    margin-left: auto;
+  }
+
+  @media (min-width: 640px) {
+    .zygma-palette-foot {
+      display: flex;
+    }
+  }
+}

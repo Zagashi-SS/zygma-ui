@@ -37,16 +37,18 @@
     };
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.stat-styles') !!}</style>
-@endonce
+@endassets
 
 <div {{ $attributes }}>
     <p class="zygma-stat-rotulo">{{ $label }}</p>
 
-    <p @class(['zygma-stat-valor', $medida, 'font-mono tabular-nums' => $mono, $color => $color !== null])>
+    {{-- Un `<div>` y no un `<p>`: un bloque en el slot cerraba el párrafo
+         antes de tiempo (DUI-67). --}}
+    <div @class(['zygma-stat-valor', $medida, 'font-mono tabular-nums' => $mono, ...array_filter([$color])])>
         {{ $slot }}
-    </p>
+    </div>
 
     @isset($note)
         <p class="zygma-stat-nota mt-0.5">{{ $note }}</p>

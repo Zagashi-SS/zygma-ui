@@ -14,6 +14,10 @@
     'inline' => false,
     // El movimiento de su distintivo: beam, comet o lava. Ver el componente zygma-tile.
     'effect' => null,
+    // Una vuelta de luz del tono por el borde al abrirse, que se apaga sola:
+    // la de x-zygma-toast al aparecer. Para el diálogo que pide atención antes
+    // de una acción que no se deshace, como el de x-zygma-delete.
+    'sweep' => false,
 ])
 
 @php
@@ -43,17 +47,13 @@
              tres montados y cerrados. Lo segundo porque fuera del raíz serían
              dos elementos raíz, y un componente Livewire cuya vista sea solo
              este diálogo reventaría. --}}
-        @once
-            <style>{!! app('zygma-ui.dialog-styles') !!}</style>
-        @endonce
+        @include('zygma-ui::parts.hojas.dialog')
 
         {{-- Centrado lleva el amanecer del panel teñido de su tono, y los
              colores de esa luz salen de la hoja del panel: se derivan igual, y
              dos copias de la misma derivación acabarían distintas. --}}
         @if ($centrado)
-            @once
-                <style>{!! app('zygma-ui.panel-styles') !!}</style>
-            @endonce
+            @include('zygma-ui::parts.hojas.panel')
         @endif
 
         @unless ($inline)
@@ -82,6 +82,13 @@
                    shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md focus:outline-none
                    dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]"
         >
+            {{-- La vuelta de luz: el filete y su halo. Corre una vez cuando la
+                 caja aparece; el borde de la caja corta lo que sobra. --}}
+            @if ($sweep)
+                <span class="zygma-dialog-sweep-halo" aria-hidden="true"><span style="--zygma-dialog-tono: var(--ui-{{ $tone }})"></span></span>
+                <span class="zygma-dialog-sweep" style="--zygma-dialog-tono: var(--ui-{{ $tone }})" aria-hidden="true"></span>
+            @endif
+
             {{-- `align` describe el diálogo entero, no solo su pie: centrado, el
                  azulejo sube a la mitad y crece, el título cae debajo y el pie
                  acompaña. Es una sola decisión —«este diálogo se lee de arriba

@@ -22,9 +22,11 @@
     límites, el campo se marca y no se aplica.
 
     Va sin marco: suelto en una pantalla, se mete en un panel; dentro del chip
-    de fecha y del selector de día, el marco es el de su panel. Con el foco en
-    un día, las flechas mueven el día y RePág y AvPág, el mes. Cada elección
-    sale además como evento `pick`, con el valor en `detail`.
+    de fecha y del selector de día, el marco es el de su panel. El mes es una
+    rejilla ARIA (DUI-63): con el foco en un día, las flechas mueven el día,
+    Inicio y Fin van al lunes y al domingo, RePág y AvPág cambian de mes y,
+    con Mayús, de año; Enter y Espacio eligen. Cada elección sale además como
+    evento `pick`, con el valor en `detail`.
 
     Con `cell` es el editor de la fecha de una celda de captura (DUI-38), como
     el combobox de celda: el campo es la celda, de borde a borde, y el mes va
@@ -34,6 +36,13 @@
     Enter, Tab, salir o un clic en un día. Enter avisa además con
     `zygma-cell-enter`, que burbujea, un tick después; con una fecha que no
     lo es, el campo se marca y Enter no sigue. Escape es de la celda.
+
+    Con `field` es la fecha de un formulario, que es lo que pinta x-zygma-date
+    (DUI-62): el campo por secciones en la caja del campo de texto, y el mes
+    en un panel que abre el botón de la caja y que cierra al elegir. El
+    formato no se elige aquí: sigue al que se eligió en otro calendario. El
+    rótulo, la pista y el error salen de `Support\Campo`, como en los demás
+    campos, y valen también para el calendario en línea.
 --}}
 @props([
     // El valor de partida sin `wire:model`: un ISO, o con `range` una lista de dos.
@@ -57,15 +66,39 @@
     // Una expresión de JS, como la de `x-model`: lo primero tecleado. La
     // celda le pasa la tecla con la que se abrió.
     'query' => null,
+    // La fecha de un formulario: la caja y el mes en un panel. Sin `range`.
+    'field' => false,
+    // Rótulo, pista, id y obligatorio, como en el campo de texto. No van en
+    // la celda: el encabezado de la columna ya dice lo que dirían.
+    'label' => null,
+    'hint' => null,
+    'id' => null,
+    'required' => false,
 ])
 
 @php
     $cell = $cell && ! $range;
+    $field = $field && ! $range && ! $cell;
+
+    // Enlace, id y error, los de todos los campos (DUI-62). En la celda, el
+    // enlace va a la raíz, que es la de Alpine, y lo demás que pone la celda
+    // —su nombre, su error— al campo, como en el combobox.
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, $field ? 'zygma-date' : 'zygma-calendar', $id, $errors ?? null);
+    $enlace = $pieza->enlace;
+    $uid = $pieza->id;
+    $describe = $cell ? null : $pieza->describe($hint);
 
     $config = [
         'value' => $value,
         'cell' => $cell,
+        'field' => $field,
+        // El error del servidor viaja aquí y no en un atributo: lo que
+        // cambia entre renders tiene que ir en la configuración (DUI-56).
+        'invalid' => $pieza->error !== null,
+        'describe' => $describe,
         'hoy' => __('zygma-ui::day-picker.today'),
+        // El aviso de una fecha que no lo es, con el patrón del formato.
+        'aviso' => __('zygma-ui::calendar.invalid'),
         'range' => (bool) $range,
         'min' => $min,
         'max' => $max,
@@ -80,15 +113,15 @@
     // con `wire:navigate` no hay garantía de que un script corra antes.
     $logica = <<<'JS'
     {
-        cfg: __CFG__,
-        valor: __CFG__.value ?? (__CFG__.range ? [null, null] : null),
+        cfg: cfg,
+        valor: cfg.value ?? (cfg.range ? [null, null] : null),
         mes: '',
         foco: '',
         sobre: null,
         // Solo la primera vez: al cambiar de mes los días se vuelven a crear,
         // y el foco tiene que quedarse en la flecha que se pulsó. Y nunca si
         // el foco ya está dentro: quien empezó a escribir la fecha lo perdería.
-        enfocar: __CFG__.autofocus,
+        enfocar: cfg.autofocus,
         // Las secciones de cada campo —uno, o con `range` Desde y Hasta— y
         // el formato en que se escriben, que el usuario puede cambiar.
         seg: [{ day: '', month: '', year: '' }, { day: '', month: '', year: '' }],
@@ -103,8 +136,13 @@
         // que se lee mientras se teclea, que el mes resalta.
         texto: '',
         escrito: false,
+        // El cursor lo colocó quien escribe —flechas, Inicio, Fin, un clic—:
+        // desde ahí lo tecleado va donde lo puso.
+        colocado: false,
         invalido: false,
         propuesta: null,
+        // En el formulario: si el mes está abierto en su panel.
+        abierto: false,
 
         // Abre en el mes de lo elegido; sin nada, en el de hoy si cabe, y si
         // no, en el del límite. El valor de `x-model` o `wire:model` llega una
@@ -159,9 +197,13 @@
         // Teclear en la celda: el mes sigue a la fecha que se lee. La primera
         // tecla sobre la fecha que había la reemplaza, como en el combobox: la
         // selección del texto llega un tick después, y quien tecleaba al
-        // llegar escribía «29/10/20263».
+        // llegar escribía «29/10/20263». Si ya colocó el cursor, no: el día
+        // seleccionado con Mayús+→ se reemplaza solo.
         teclearCelda(e = null) {
-            if (! this.escrito && e?.inputType === 'insertText') this.texto = e.data;
+            if (! this.escrito && ! this.colocado) {
+                if (e?.inputType === 'insertText') this.texto = e.data;
+                else if (e?.inputType?.startsWith('delete')) this.texto = '';
+            }
             this.escrito = true;
             this.invalido = false;
             this.propuesta = this.leerTexto(this.texto) || null;
@@ -191,11 +233,20 @@
         // ya llegó al `x-model`; con una fecha que no lo es, marca el campo y
         // no sigue. El Enter nativo no sigue nunca: nadie guarda el de antes.
         enter(e) {
-            e.preventDefault();
             e.stopPropagation();
-            if (! this.decidir()) { this.invalido = true; return }
+            // A media composición (IME), Enter confirma el carácter, no la fecha.
+            if (e.isComposing || e.keyCode === 229) return;
+            e.preventDefault();
+            // Lo que no es una fecha se marca y se avisa a la celda con
+            // `zygma-cell-invalid` y cómo escribirla (DUI-66): el tinte solo no
+            // le decía nada al motor ni al lector.
+            if (! this.decidir()) {
+                this.invalido = true;
+                this.$root.dispatchEvent(new CustomEvent('zygma-cell-invalid', { bubbles: true, detail: { message: this.cfg.aviso.replace(':patron', this.patronDe(this.formato)) } }));
+                return;
+            }
             const raiz = this.$root;
-            this.$nextTick(() => raiz.dispatchEvent(new CustomEvent('zygma-cell-enter', { bubbles: true, detail: { value: this.valor } })));
+            this.$nextTick(() => raiz.dispatchEvent(new CustomEvent('zygma-cell-enter', { bubbles: true, detail: { value: this.valor, ctrlKey: e.ctrlKey, metaKey: e.metaKey } })));
         },
 
         // Tab y salir fijan lo tecleado si es una fecha; si no, lo descartan.
@@ -203,6 +254,21 @@
         soltar() {
             if (this.decidir()) return;
             this.fijar(this.valor);
+        },
+
+        // Abrir el mes del formulario: lo tecleado se aplica antes, para abrir
+        // en su mes, y el foco cae en el día. Cerrarlo devuelve el foco al
+        // botón, salvo con Tab, que sigue su camino desde él.
+        abrirMes() {
+            this.escribir(0);
+            this.irA(this.inicio);
+            this.abierto = true;
+            this.$nextTick(() => this.$refs.dias.querySelector('[data-dia="' + this.foco + '"]')?.focus());
+        },
+        cerrarMes(devolver = true) {
+            if (! this.abierto) return;
+            this.abierto = false;
+            if (devolver) this.$nextTick(() => this.$refs.abre.focus());
         },
 
         irA(iso) {
@@ -256,6 +322,8 @@
 
         // Día, mes y año en texto a ISO, o `false` si no es una fecha.
         aIso(v) {
+            // Uno, dos o cuatro dígitos: con tres, «202» llegaba al modelo como `202-10-12`.
+            if (! [1, 2, 4].includes(v.year.length)) return false;
             const corto = Number(v.year), pivote = Number(this.cfg.today.slice(2, 4)) + 10;
             const y = v.year.length <= 2 ? corto + (corto > pivote ? 1900 : 2000) : corto, m = Number(v.month), d = Number(v.day);
             const f = new Date(y, m - 1, d);
@@ -325,8 +393,17 @@
         // formulario lo enviaría: en un rango, Enter en Desde pasa a Hasta, y
         // en Hasta solo se deja pasar con los dos puestos.
         escribir(i, e = null) {
+            // Enter a media composición (IME) lo confirma el compositor, no elige.
+            if (e && (e.isComposing || e.keyCode === 229)) return;
             const iso = this.leer(i);
-            if (iso === null) { this.sincronizar(); return }
+            // En el formulario, vaciar las secciones vacía la fecha, con `''`:
+            // cabe en una propiedad `string` y en una `?string`, y un null en
+            // la primera sería un 500. Fuera de él, vuelven a lo que había.
+            if (iso === null) {
+                if (this.cfg.field && this.valor) { this.propio = true; this.valor = ''; this.$dispatch('pick', '') }
+                this.sincronizar();
+                return;
+            }
             if (iso === false || ! this.dentro(iso)) { this.error[i] = true; e?.preventDefault(); return }
             this.error[i] = false;
 
@@ -344,6 +421,9 @@
                 this.$dispatch('pick', this.valor);
             } else {
                 this.sincronizar();
+                // Enter aplica aunque la fecha no cambie, como el clic. Al salir
+                // del campo, no: cerraría el panel al pulsar un día.
+                if (e) this.$dispatch('pick', this.valor);
             }
 
             if (e && this.cfg.range && (i === 0 || ! this.valor[0])) {
@@ -353,7 +433,7 @@
         },
 
         d(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d) },
-        iso(f) { return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
+        iso(f) { return [String(f.getFullYear()).padStart(4, '0'), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
         mas(iso, n) { const f = this.d(iso); f.setDate(f.getDate() + n); return this.iso(f) },
         mesMas(n) { const [y, m] = this.mes.split('-').map(Number); return this.iso(new Date(y, m - 1 + n, 1)).slice(0, 7) },
         dentro(iso) { return (! this.cfg.min || iso >= this.cfg.min) && (! this.cfg.max || iso <= this.cfg.max) },
@@ -366,10 +446,13 @@
             return t.charAt(0).toUpperCase() + t.slice(1) + ' ' + this.mes.slice(0, 4);
         },
 
-        // El 1 de enero de 2024 fue lunes: de ahí salen las iniciales en orden.
-        get semana() {
-            const f = new Intl.DateTimeFormat(this.cfg.locale, { weekday: 'narrow' });
-            return [...Array(7)].map((_, i) => f.format(new Date(2024, 0, 1 + i)).toUpperCase());
+        // El 1 de enero de 2024 fue lunes: de ahí salen las iniciales en orden,
+        // y los nombres enteros, que es lo que oye el lector en la cabecera.
+        get semana() { return this.diasDeLaSemana('narrow').map(d => d.toUpperCase()) },
+        get semanaLarga() { return this.diasDeLaSemana('long') },
+        diasDeLaSemana(estilo) {
+            const f = new Intl.DateTimeFormat(this.cfg.locale, { weekday: estilo });
+            return [...Array(7)].map((_, i) => f.format(new Date(2024, 0, 1 + i)));
         },
 
         // Los huecos antes del día 1 son `null`, para que el lunes caiga en la
@@ -381,13 +464,23 @@
             return [...Array(hueco).fill(null), ...[...Array(dias)].map((_, i) => this.mes + '-' + String(i + 1).padStart(2, '0'))];
         },
 
+        // Las celdas en semanas, las filas de la rejilla: la última se completa
+        // con huecos para que tenga sus siete columnas.
+        get semanas() {
+            const c = this.celdas;
+            return [...Array(Math.ceil(c.length / 7))].map((_, f) => [...c.slice(f * 7, f * 7 + 7), ...Array(7).fill(null)].slice(0, 7));
+        },
+
         get puedeAtras() { return ! this.cfg.min || this.mesMas(-1) >= this.cfg.min.slice(0, 7) },
         get puedeAdelante() { return ! this.cfg.max || this.mesMas(1) <= this.cfg.max.slice(0, 7) },
 
         navegar(n) {
             if (n < 0 ? ! this.puedeAtras : ! this.puedeAdelante) return;
             this.mes = this.mesMas(n);
-            this.foco = this.mes + '-01';
+            // El 1, o el mínimo si cae a mitad de este mes: un 1 apagado
+            // dejaba la rejilla sin ninguna parada de Tab.
+            const primero = this.mes + '-01';
+            this.foco = this.cfg.min && primero < this.cfg.min ? this.cfg.min : primero;
         },
 
         // Cada elección sale también como evento `pick`, con el valor nuevo en
@@ -403,6 +496,7 @@
                 this.valor = nuevo;
             }
             this.$dispatch('pick', this.valor);
+            if (this.cfg.field) this.cerrarMes();
         },
 
         // El tramo teñido: el rango cerrado, o mientras se elige, hasta el
@@ -414,6 +508,9 @@
         },
 
         elegido(iso) { return iso === this.inicio || iso === this.fin },
+        // Lo que la rejilla anuncia como elegido: los extremos y, con el rango
+        // cerrado, los días de en medio. La vista previa del ratón, no.
+        seleccionado(iso) { return this.elegido(iso) || (!! this.fin && iso > this.inicio && iso < this.fin) },
         entre(iso) { return !! this.tramo && iso > this.tramo[0] && iso < this.tramo[1] },
 
         // El tinte de la celda, no del botón: así los días de en medio se
@@ -427,22 +524,46 @@
             return '';
         },
 
+        // El día fuera de los límites se apaga y no reacciona al ratón: antes
+        // era un botón `disabled`, y ahora es la celda la que lo dice.
         tono(iso) {
-            if (this.elegido(iso)) return 'bg-primary-600 font-medium text-white dark:bg-primary-500';
-            if (iso === this.propuesta) return 'bg-panel-alt font-medium text-content ring-1 ring-inset ring-line-strong';
-            if (iso === this.cfg.today) return 'font-semibold text-primary-600 hover:bg-panel-alt dark:text-primary-400';
-            return 'text-content hover:bg-panel-alt';
+            if (this.elegido(iso)) return 'cursor-pointer bg-primary-600 font-medium text-white dark:bg-primary-500';
+            if (! this.dentro(iso)) return 'cursor-default text-content opacity-35';
+            if (iso === this.propuesta) return 'cursor-pointer bg-panel-alt font-medium text-content ring-1 ring-inset ring-line-strong';
+            if (iso === this.cfg.today) return 'cursor-pointer font-semibold text-primary-600 hover:bg-panel-alt dark:text-primary-400';
+            return 'cursor-pointer text-content hover:bg-panel-alt';
+        },
+
+        // Elegir un día con el clic, Enter o Espacio. En la celda, fijarlo.
+        activar(iso) {
+            if (! iso || ! this.dentro(iso)) return;
+            this.cfg.cell ? this.fijar(iso) : this.elegir(iso);
         },
 
         larga(iso) { return new Intl.DateTimeFormat(this.cfg.locale, { dateStyle: 'full' }).format(this.d(iso)) },
 
+        // El teclado de la rejilla, el del patrón de calendario de las guías
+        // de ARIA: flechas por día y semana, Inicio y Fin al lunes y al
+        // domingo, RePág y AvPág por mes y, con Mayús, por año. Enter y
+        // Espacio eligen el día con el foco.
         teclas(e) {
-            const pasos = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
+            if (e.key === 'Enter' || e.key === ' ') {
+                if (! e.target.dataset?.dia) return;
+                e.preventDefault();
+                this.activar(e.target.dataset.dia);
+                return;
+            }
+            const semana = (this.d(this.foco).getDay() + 6) % 7;
+            const pasos = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7, Home: -semana, End: 6 - semana };
             let destino = null;
-            if (pasos[e.key]) destino = this.mas(this.foco, pasos[e.key]);
+            if (e.key in pasos) destino = this.mas(this.foco, pasos[e.key]);
             if (e.key === 'PageUp' || e.key === 'PageDown') {
-                const f = this.d(this.foco);
-                f.setMonth(f.getMonth() + (e.key === 'PageUp' ? -1 : 1));
+                // El mismo día del mes de al lado, o su último si no lo tiene:
+                // `setMonth` desbordaba, y del 31 de enero se caía en marzo.
+                const f = this.d(this.foco), dia = f.getDate();
+                f.setDate(1);
+                f.setMonth(f.getMonth() + (e.key === 'PageUp' ? -1 : 1) * (e.shiftKey ? 12 : 1));
+                f.setDate(Math.min(dia, new Date(f.getFullYear(), f.getMonth() + 1, 0).getDate()));
                 destino = this.iso(f);
             }
             if (! destino) return;
@@ -455,33 +576,57 @@
     }
     JS;
 
-    $estado = str_replace(
-        ['__CFG__', '__QUERY__'],
-        [json_encode($config, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $query ?? 'null'],
-        $logica,
-    );
+    // La configuración viaja en un `<script>` hijo y no en el `x-data`
+    // (DUI-56). `__QUERY__` sí se queda: es código del marcado, y solo cambia
+    // si cambia la vista.
+    $estado = \Zygma\Ui\Support\ConfigEnScript::xData(str_replace('__QUERY__', $query ?? 'null', $logica));
 
-    // En la celda, el enlace va a la raíz, que es la de Alpine, y lo demás
-    // que pone la celda —su nombre, su error— al campo, como en el combobox.
-    $enlace = $attributes->filter(
-        fn ($valor, string $clave): bool => $clave === 'x-model' || $clave === 'wire:model' || str_starts_with($clave, 'wire:model.')
-    );
     $ancla = "(\$refs.celda.closest('td') ?? \$refs.celda)";
+    // El formulario ocupa su fila, como el campo de texto, salvo que `class`
+    // traiga su ancho.
+    $anchoPropio = (bool) preg_match('/(^|\s)!?w-/', (string) $attributes->get('class'));
 
     $flecha = 'inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-content-muted transition-colors hover:bg-panel-alt hover:text-content focus-visible:outline-2 focus-visible:outline-primary-600 disabled:cursor-default disabled:opacity-40 disabled:hover:bg-transparent';
     $icono = 'size-3.5 shrink-0 fill-none stroke-current';
 @endphp
 
+{{-- En el formulario, la caja es la del campo de texto: su brillo y su aviso
+     de inválido viven en su hoja. --}}
+@if ($field)
+    @include('zygma-ui::parts.hojas.input')
+@endif
+
 <div
     @unless ($cell) {{ $attributes->except('class') }} @endunless
     x-data="{{ $estado }}"
+    x-init="{{ \Zygma\Ui\Support\ConfigEnScript::RELEER }}"
+    x-id="['zygma-calendar-mes']"
     x-modelable="valor"
     @if ($cell) {{ $enlace }} @endif
     {{-- Con `range` es más ancho: los dos campos, Desde y Hasta, necesitan
          aire para leerse. En la celda no mide nada: el campo se coloca
          contra el <td> y el mes va en su panel. --}}
-    {{ $attributes->only('class')->class(['select-none text-sm' => ! $cell, 'w-72' => $range, 'w-64' => ! $range && ! $cell, 'relative' => ! $bleed && ! $cell]) }}
+    {{ $attributes->only('class')->class([
+        'select-none text-sm' => ! $cell && ! $field,
+        'w-72' => $range,
+        'w-64' => ! $range && ! $cell && ! $field,
+        'w-full' => $field && ! $anchoPropio,
+        'relative' => ! $bleed && ! $cell && ! $field,
+    ]) }}
 >
+    @if ($label && ! $cell)
+        {{-- Sin `for`: el control es un grupo de secciones, que no es un
+             campo. El rótulo lo nombra y lleva el foco a la primera. --}}
+        <label id="{{ $uid }}-label" x-on:click="seccion(0, orden[0])?.focus()" class="mb-1 block text-sm font-medium text-content">
+            {{ $label }}
+
+            @if ($required)
+                <span class="text-danger" aria-hidden="true">*</span>
+                <span class="sr-only">{{ __('zygma-ui::input.required') }}</span>
+            @endif
+        </label>
+    @endif
+
     @if ($cell)
         {{-- El campo es la celda: el editor del contrato de la celda de
              captura, sin borde, radio, sombra ni anillo propios. El error de
@@ -493,12 +638,15 @@
             x-model="texto"
             autocomplete="off"
             spellcheck="false"
-            x-init="$el.focus(); escrito || $nextTick(() => $el.select())"
+            x-init="$el.focus(); escrito || $nextTick(() => escrito || colocado || $el.select())"
             x-on:input="teclearCelda($event)"
+            x-on:keydown="['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes($event.key) && (colocado = true)"
+            x-on:mousedown="colocado = true"
             x-on:keydown.enter="enter($event)"
             x-on:keydown.tab="soltar()"
             x-on:blur="soltar()"
             x-bind:data-invalido="invalido"
+            x-bind:placeholder="patronDe(formato)"
             @unless ($attributes->has('x-bind:aria-invalid')) x-bind:aria-invalid="invalido ? 'true' : null" @endunless
             {{ $attributes->except(['class', ...array_keys($enlace->getAttributes())])->class([
                 'absolute inset-0 z-10 size-full min-w-0 border-0 bg-panel px-4 text-base sm:text-sm text-content tabular-nums outline-none',
@@ -519,16 +667,35 @@
     {{-- Escribir la fecha por secciones —día, mes, año— en el formato que el
          usuario prefiera; con `range`, Desde y Hasta. Cada sección llena
          salta a la siguiente. --}}
-    <div @class(['relative mb-2 flex items-center pb-2.5', 'gap-2' => $range, 'gap-1.5' => ! $range]) x-on:zygma-calendar-formato.window="formato = $event.detail" x-on:click.outside="menuFormato = false">
+    {{-- En el formulario, la fila es solo la caja. El clic fuera cierra
+         también su mes, que vive en el `body`, y Escape lo cierra desde la
+         caja, adonde se puede volver con el mes abierto. --}}
+    <div
+        @class(['relative mb-2 flex items-center pb-2.5' => ! $field, 'gap-2' => $range, 'gap-1.5' => ! $range && ! $field])
+        x-on:zygma-calendar-formato.window="formato = $event.detail"
+        x-on:click.outside="menuFormato = false; if (abierto && ! $refs.mes.contains($event.target)) cerrarMes(false)"
+        x-on:keydown.escape="if (abierto) { $event.stopPropagation(); cerrarMes() }"
+    >
         @foreach ($range ? [0 => 'from', 1 => 'to'] : [0 => 'date'] as $i => $rotulo)
             <div
+                @if ($i === 0) id="{{ $uid }}" @endif
                 x-ref="campo{{ $i }}"
                 role="group"
-                aria-label="{{ __('zygma-ui::calendar.'.$rotulo) }}"
+                @if ($label && $i === 0 && ! $range) aria-labelledby="{{ $uid }}-label" @else aria-label="{{ __('zygma-ui::calendar.'.$rotulo) }}" @endif
                 x-on:focusout="salir({{ $i }}, $event)"
-                class="flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border bg-panel px-2 text-[13px] text-content tabular-nums focus-within:outline-none"
-                x-bind:class="error[{{ $i }}] ? 'border-danger' : 'border-line focus-within:border-primary-500'"
-                x-bind:aria-invalid="error[{{ $i }}]"
+                {{-- En el formulario, la caja del campo de texto: su alto, su
+                     borde y su anillo. Con el error del servidor, su aviso,
+                     corrido a la izquierda del botón. --}}
+                @class([
+                    'zygma-campo flex h-9 w-full items-center gap-1 rounded-md border ps-3 pe-1 text-content tabular-nums transition-colors focus-within:ring-2 focus-within:ring-primary-600 dark:focus-within:ring-primary-500' => $field,
+                    'flex h-8 min-w-0 flex-1 items-center justify-center rounded-lg border bg-panel px-2 text-[13px] text-content tabular-nums focus-within:outline-none' => ! $field,
+                ])
+                @if ($field)
+                    x-bind:class="{ 'border-danger': error[0], 'border-content-subtle hover:border-content-muted': ! error[0], 'zygma-campo-invalid zygma-campo-invalid-sufijo': cfg.invalid }"
+                @else
+                    x-bind:class="error[{{ $i }}] ? 'border-danger' : 'border-line focus-within:border-primary-500'"
+                @endif
+                x-bind:aria-invalid="error[{{ $i }}] || cfg.invalid"
             >
                 <template x-for="(tipo, k) in orden" x-bind:key="tipo">
                     <span class="flex items-center">
@@ -546,6 +713,14 @@
                             x-on:keydown="teclaSeccion({{ $i }}, tipo, $event)"
                             x-on:paste="pegar({{ $i }}, $event)"
                             x-on:focus="$event.target.select()"
+                            {{-- El lector anuncia el error y la pista en cada sección,
+                                 que es lo que toma el foco. Las secciones las clona
+                                 Alpine al montarse, y un error que llega después no
+                                 las vuelve a clonar: lo que cambia sale de `cfg`. --}}
+                            @if ($describe) aria-describedby="{{ $describe }}" @endif
+                            @if ($pieza->error !== null) aria-invalid="true" @endif
+                            x-bind:aria-describedby="cfg.describe"
+                            x-bind:aria-invalid="error[{{ $i }}] || cfg.invalid ? 'true' : null"
                             {{-- Monoespaciada: cada letra del patrón mide lo que la
                                  cifra que la sustituye, así «mm» o «aaaa» caben
                                  enteros en la caja de sus cifras con cualquier
@@ -555,9 +730,25 @@
                         >
                     </span>
                 </template>
+
+                @if ($field)
+                    <button
+                        type="button"
+                        x-ref="abre"
+                        x-on:click="abierto ? cerrarMes() : abrirMes()"
+                        aria-haspopup="dialog"
+                        aria-label="{{ __('zygma-ui::calendar.open') }}"
+                        x-bind:aria-expanded="abierto"
+                        title="{{ __('zygma-ui::calendar.open') }}"
+                        class="{{ $flecha }} ms-auto shrink-0"
+                    >
+                        <svg class="{{ $icono }}" viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/></svg>
+                    </button>
+                @endif
             </div>
         @endforeach
 
+        @unless ($field)
         <button
             type="button"
             x-on:click="menuFormato = ! menuFormato"
@@ -569,9 +760,9 @@
             <svg class="{{ $icono }}" viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg>
         </button>
 
-        <div x-show="menuFormato" x-cloak x-transition.opacity.duration.100ms role="menu" class="zygma-dialog-chrome absolute end-0 top-10 z-10 w-40 rounded-xl border border-line bg-panel p-1 backdrop-blur-md shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]">
+        <div x-show="menuFormato" x-cloak x-transition.opacity.duration.100ms class="zygma-dialog-chrome absolute end-0 top-10 z-10 w-40 rounded-xl border border-line bg-panel p-1 backdrop-blur-md shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]">
             <template x-for="f in ['dmy', 'mdy', 'ymd']" x-bind:key="f">
-                <button type="button" role="menuitemradio" x-bind:aria-checked="formato === f" x-on:click="elegirFormato(f)"
+                <button type="button" x-bind:aria-pressed="formato === f" x-on:click="elegirFormato(f)"
                         class="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 font-mono text-xs transition-colors hover:bg-panel-alt"
                         x-bind:class="formato === f ? 'text-content' : 'text-content-muted'">
                     <span x-text="patronDe(f)"></span>
@@ -579,17 +770,39 @@
                 </button>
             </template>
         </div>
+        @endunless
     </div>
 
+    @if ($field)
+        {{-- El mes sale al `body` y se ancla a la caja, como el panel del
+             selector de día: no lo recorta una card con `overflow-hidden`.
+             Escape lo cierra sin llegar a un diálogo de fuera; Tab lo cierra
+             y sigue desde el botón, porque desde el final del `body` saldría
+             de la página. --}}
+        <template x-teleport="body">
+        <div
+            x-ref="mes"
+            x-show="abierto"
+            x-cloak
+            x-transition.opacity.duration.100ms
+            x-anchor.fixed.bottom-start.offset.6="abierto && { getBoundingClientRect: () => $refs.campo0.getBoundingClientRect(), contextElement: $refs.campo0 }"
+            x-on:keydown.escape.stop.prevent="cerrarMes()"
+            x-on:keydown.tab="$refs.abre.focus(); cerrarMes(false)"
+            role="dialog"
+            aria-label="{{ $label ?? __('zygma-ui::calendar.date') }}"
+            class="zygma-dialog-chrome z-50 w-64 select-none rounded-xl border border-line bg-panel p-3 text-sm backdrop-blur-md shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]"
+        >
+    @else
     {{-- Una línea separa el campo del mes: arriba se escribe, abajo se
          elige. Absoluta y sin `top`: se queda a la altura de la fila de
          arriba y estira hasta los lados del contenedor posicionado —el propio
          calendario, o el marco con `bleed`—. --}}
     <div class="absolute inset-x-0 -mt-2 border-b border-line" aria-hidden="true"></div>
     @endif
+    @endif
 
     <div class="mb-1 flex items-center justify-between">
-        <span class="ps-1.5 font-medium text-content" x-text="titulo" aria-live="polite"></span>
+        <span x-bind:id="$id('zygma-calendar-mes')" class="ps-1.5 font-medium text-content" x-text="titulo" aria-live="polite"></span>
 
         <div class="flex">
             <button type="button" x-on:click="navegar(-1)" x-bind:disabled="! puedeAtras" aria-label="{{ __('zygma-ui::calendar.previous') }}" class="{{ $flecha }}">
@@ -601,44 +814,68 @@
         </div>
     </div>
 
-    <div class="grid grid-cols-7 text-center text-xs text-content-subtle" aria-hidden="true">
-        <template x-for="(inicial, i) in semana" x-bind:key="i">
-            <span class="py-1.5" x-text="inicial"></span>
-        </template>
-    </div>
-
+    {{-- El mes es una rejilla, con el patrón de calendario de las guías de
+         ARIA (DUI-63): la nombra el título del mes, cada columna dice su día
+         entero y la celda toma el foco —una sola parada de Tab, la del día
+         del foco— y dice si está elegida, si es hoy y si se puede elegir.
+         Con `range` es de selección múltiple: los días de en medio también
+         salen elegidos. --}}
     <div
         x-ref="dias"
+        role="grid"
+        x-bind:aria-labelledby="$id('zygma-calendar-mes')"
+        @if ($range) aria-multiselectable="true" @endif
         x-on:keydown="teclas($event)"
         x-on:mouseleave="sobre = null"
-        class="grid grid-cols-7 gap-y-0.5"
+        class="space-y-0.5"
     >
-        <template x-for="(dia, i) in celdas" x-bind:key="mes + '-' + i">
-            <div class="flex justify-center" x-bind:class="banda(dia)">
-                <template x-if="dia">
-                    <button
-                        type="button"
+        <div role="row" class="grid grid-cols-7 text-center text-xs text-content-subtle">
+            <template x-for="(inicial, i) in semana" x-bind:key="i">
+                <span role="columnheader" class="py-1.5" x-bind:aria-label="semanaLarga[i]" x-text="inicial"></span>
+            </template>
+        </div>
+
+        <template x-for="(fila, f) in semanas" x-bind:key="mes + '-' + f">
+            <div role="row" class="grid grid-cols-7">
+                <template x-for="(dia, i) in fila" x-bind:key="i">
+                    {{-- La banda del rango va en la celda, de borde a borde, para
+                         que los días de en medio se toquen; el día, en la pastilla
+                         de dentro, que lleva también el anillo del foco. --}}
+                    <div
+                        role="gridcell"
                         x-bind:data-dia="dia"
-                        x-bind:tabindex="! cfg.cell && dia === foco ? 0 : -1"
-                        x-bind:aria-label="larga(dia)"
-                        x-bind:aria-pressed="elegido(dia)"
-                        x-bind:aria-current="dia === cfg.today ? 'date' : null"
-                        x-bind:disabled="! dentro(dia)"
-                        x-on:click="cfg.cell ? fijar(dia) : elegir(dia)"
+                        x-bind:tabindex="dia ? (! cfg.cell && dia === foco ? 0 : -1) : null"
+                        x-bind:aria-label="dia ? larga(dia) : null"
+                        x-bind:aria-selected="dia ? seleccionado(dia) : null"
+                        x-bind:aria-current="dia && dia === cfg.today ? 'date' : null"
+                        x-bind:aria-disabled="dia && ! dentro(dia) ? 'true' : null"
+                        x-on:click="activar(dia)"
                         x-on:mouseenter="sobre = dia"
-                        x-on:focus="foco = dia"
-                        x-init="if (enfocar && dia === foco) { enfocar = false; $nextTick(() => $root.contains(document.activeElement) || $el.focus()) }"
-                        class="size-8 cursor-pointer rounded-lg tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-primary-600 disabled:cursor-default disabled:opacity-35 disabled:hover:bg-transparent"
-                        x-bind:class="tono(dia)"
-                        x-text="Number(dia.slice(8))"
-                    ></button>
+                        x-on:focus="dia && (foco = dia)"
+                        x-init="if (enfocar && dia && dia === foco) { enfocar = false; $nextTick(() => $root.contains(document.activeElement) || $el.focus()) }"
+                        class="group flex justify-center outline-none"
+                        x-bind:class="banda(dia)"
+                    >
+                        <span
+                            x-show="dia"
+                            class="flex size-8 items-center justify-center rounded-lg tabular-nums transition-colors group-focus-visible:outline-2 group-focus-visible:outline-primary-600"
+                            x-bind:class="dia && tono(dia)"
+                            x-text="dia && Number(dia.slice(8))"
+                        ></span>
+                    </div>
                 </template>
             </div>
         </template>
     </div>
 
-    @if ($cell)
+    @if ($cell || $field)
         </div>
         </template>
     @endif
+
+    @unless ($cell)
+        @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
+    @endunless
+
+    {{ \Zygma\Ui\Support\ConfigEnScript::script($config) }}
 </div>

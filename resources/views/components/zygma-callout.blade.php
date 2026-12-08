@@ -17,9 +17,9 @@
     $tone = in_array($tone, ['note', 'tip', 'important', 'warning', 'caution'], true) ? $tone : 'note';
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.callout-styles') !!}</style>
-@endonce
+@endassets
 
 <aside {{ $attributes->class(['zygma-callout', 'zygma-callout-'.$tone]) }} role="note">
     <span class="zygma-callout-icono" aria-hidden="true">

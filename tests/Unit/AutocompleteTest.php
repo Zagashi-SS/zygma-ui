@@ -133,4 +133,11 @@ class AutocompleteTest extends TestCase
         $this->assertStringContainsString('id="zygma-autocomplete-formdescription"', Blade::render('<x-zygma-autocomplete wire:model="form.description" />'));
         $this->assertStringContainsString('id="zygma-autocomplete-formdescription"', Blade::render('<x-zygma-autocomplete wire:model="form.description" />'));
     }
+
+    /** Un ancho en `class` gana al de siempre, como en el campo y el select. */
+    public function test_un_ancho_en_class_gana_al_w_full(): void
+    {
+        $this->assertSame(1, preg_match('/<div class="([^"]*)" wire:ignore\.self>/', Blade::render('<x-zygma-autocomplete class="w-56" />'), $m));
+        $this->assertSame('w-56', trim($m[1]));
+    }
 }

@@ -142,10 +142,12 @@
     $viewBox = implode(' ', [$caja[0] - $pad, $caja[1] - $pad, round($caja[2] - $caja[0] + 2 * $pad, 2), round($caja[3] - $caja[1] + 2 * $pad, 2)]);
 @endphp
 
-<div {{ $attributes->class('zygma-sheet')->merge(['style' => "--zygma-sheet-acento: $color"]) }} aria-hidden="true">
-    @once
+{{-- El acento va dentro de un `style`: un color con CSS de más se descarta
+     y queda el de siempre (DUI-2, DUI-67). --}}
+<div {{ $attributes->class('zygma-sheet')->merge(['style' => '--zygma-sheet-acento: '.(\Zygma\Ui\Support\Color::css($color) ?? 'var(--ui-primary-500)')]) }} aria-hidden="true">
+    @assets
         <style>{!! app('zygma-ui.sheet-styles') !!}</style>
-    @endonce
+    @endassets
 
     <svg viewBox="{{ $viewBox }}" class="block size-full" fill="none">{!! $svg !!}</svg>
 </div>

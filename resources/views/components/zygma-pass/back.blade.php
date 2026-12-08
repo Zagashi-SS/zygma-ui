@@ -50,8 +50,7 @@
             box-shadow: 0 1.4cqw 3.2cqw -1.4cqw rgb(0 0 0 / 0.45), inset 0 0.15cqw 0 rgb(255 255 255 / 0.18);
             {{ $font ? "font-family: {$font};" : '' }}
         "
-        role="img"
-        aria-label="{{ $brand }}"
+        @if (filled($brand)) role="img" aria-label="{{ $brand }}" @endif
     >
         @include('zygma-ui::parts.material', ['shader' => $shader, 'seed' => crc32((string) ($brand.'back')) % 1000 / 100])
 

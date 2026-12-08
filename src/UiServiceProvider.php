@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Zygma\Ui;
 
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Support\Str;
 
 /**
  * El único punto de arranque del paquete.
@@ -54,12 +56,21 @@ class UiServiceProvider extends ServiceProvider
         $this->app->singleton('zygma-ui.flow-styles', fn (): string => self::asset('css/zygma-flow.css'));
         $this->app->singleton('zygma-ui.matrix', fn (): string => self::asset('js/zygma-matrix.js'));
         $this->app->singleton('zygma-ui.reveal', fn (): string => self::asset('js/zygma-reveal.js'));
+        $this->app->singleton('zygma-ui.toast', fn (): string => self::asset('js/zygma-toast.js'));
+        $this->app->singleton('zygma-ui.toast-styles', fn (): string => self::asset('css/zygma-toast.css'));
+        $this->app->singleton('zygma-ui.dialogs', fn (): string => self::asset('js/zygma-dialogs.js'));
+        $this->app->singleton('zygma-ui.tooltips', fn (): string => self::asset('js/zygma-tooltips.js'));
+        $this->app->singleton('zygma-ui.tooltip-styles', fn (): string => self::asset('css/zygma-tooltips.css'));
+        $this->app->singleton('zygma-ui.palette', fn (): string => self::asset('js/zygma-palette.js'));
+        $this->app->singleton('zygma-ui.palette-styles', fn (): string => self::asset('css/zygma-palette.css'));
 
         // La única librería de terceros que el paquete empaqueta. Va aparte de
         // `zygma-ui.flow` porque es código ajeno y se reemplaza copiando el
         // `dist` de npm encima, sin leerlo ni tocarlo: por eso tampoco pasa
-        // por `asset()`, que ya viene minificado y no es nuestro.
-        $this->app->singleton('zygma-ui.dagre', fn (): string => file_get_contents(__DIR__.'/../resources/js/dagre.min.js'));
+        // por `asset()`, que ya viene minificado y no es nuestro. Lo único que
+        // se le cambia es `\0` por `\x00`, el mismo carácter: Livewire lo pone
+        // en la cabecera con un preg_replace, y ahí `\0` es una referencia.
+        $this->app->singleton('zygma-ui.dagre', fn (): string => str_replace('\0', '\x00', (string) file_get_contents(__DIR__.'/../resources/js/dagre.min.js')));
     }
 
     /**
@@ -89,6 +100,55 @@ class UiServiceProvider extends ServiceProvider
         // que permite migrar desde TallStackUI componente a componente: las dos
         // familias conviven porque los prefijos no chocan, `x-ts-` y `x-zygma-`.
         Blade::anonymousComponentPath($vistas.'/components');
+
+        // El JS de los componentes va en `@assets`, de Livewire: un `<script>`
+        // que llega en un morph no se ejecuta, y así Livewire lo manda aparte
+        // y lo pone en el `<head>`. Sin Livewire, se porta como `@once`. Se
+        // decide en `booted()` para no pisar el de Livewire si arranca después.
+        // Fuera de un componente, Livewire guarda los `@assets` en un arreglo
+        // estático que solo vacía en sus propias pruebas de componentes. Desde
+        // que las hojas de las piezas van con `@assets` (DUI-65), dos
+        // peticiones en el mismo proceso —las pruebas de una aplicación,
+        // Octane— heredaban las hojas de la anterior: el /login salía con la
+        // paleta. Se vacía al terminar cada petición, cuando la respuesta ya
+        // lleva las suyas.
+        $this->app->terminating(function (): void {
+            if ($this->app->bound('livewire')) {
+                $this->app->make('livewire')->flushState();
+            }
+        });
+
+        $this->app->booted(function (): void {
+            if (array_key_exists('assets', Blade::getCustomDirectives())) {
+                return;
+            }
+
+            Blade::directive('assets', function (): string {
+                $id = (string) Str::uuid();
+
+                return "<?php if (! \$__env->hasRenderedOnce('{$id}')): \$__env->markAsRenderedOnce('{$id}'); ?>";
+            });
+            Blade::directive('endassets', fn (): string => '<?php endif; ?>');
+        });
+
+        // Las banderas de circle-flags (MIT) que pintan el selector de países
+        // y la lada del teléfono. Las sirve el paquete y no un CDN: ni una
+        // petición a terceros por mirar un formulario, ni un paso de
+        // compilación en la aplicación. Sin middleware, para no abrir sesión
+        // por cada bandera; con caché de un año, que invalida el `?v=`.
+        if (! $this->app->routesAreCached()) {
+            Route::get('zygma-ui/flags/{codigo}.svg', function (string $codigo) {
+                $archivo = __DIR__.'/../resources/flags/'.$codigo.'.svg';
+                abort_unless(is_file($archivo), 404);
+
+                return response()->file($archivo, [
+                    'Content-Type' => 'image/svg+xml',
+                    'Cache-Control' => 'public, max-age=31536000, immutable',
+                    'X-Content-Type-Options' => 'nosniff',
+                    'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'",
+                ]);
+            })->where('codigo', '[a-z]{2}')->name('zygma-ui.flag');
+        }
 
         $this->publishes([
             __DIR__.'/../resources/css' => resource_path('css/zygma-ui'),

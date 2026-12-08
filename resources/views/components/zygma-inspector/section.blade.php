@@ -11,15 +11,29 @@
         una persona; uno largo, con `wide`, ocupa la fila.
 
     Sin slot `icon`, el distintivo pinta el icono de su tono.
+
+    La sangría sale de `--zygma-gutter`, 0.75rem si nadie la pone: dentro de un
+    x-zygma-slide con `flush` vale la de su cabecera, y el distintivo queda
+    debajo del azulejo. El hueco hasta el título es el de esa cabecera,
+    0.75rem, así que los títulos también caen en la misma columna.
 --}}
 @props([
     'title' => null,
     'tone' => 'info',
     'layout' => 'rows',
+    // El ancho de los nombres en `rows`, sin contar la sangría: 5rem alcanza
+    // para «Cuándo» o «IP». Un catálogo con «Código CLABE» o «En los
+    // selectores» pide 6.5rem. Una medida CSS; lo que no lo sea se ignora,
+    // porque va a un `style`.
+    'labelWidth' => null,
 ])
 
-<section {{ $attributes }}>
-    <header class="flex items-center gap-2.5 border-b border-line bg-panel-alt px-3 py-2">
+@php
+    $nombres = is_string($labelWidth) && preg_match('/^\d+(\.\d+)?(rem|em|px|ch)$/', $labelWidth) === 1 ? $labelWidth : null;
+@endphp
+
+<section {{ $nombres ? $attributes->merge(['style' => "--zygma-inspector-label: {$nombres}"]) : $attributes }}>
+    <header class="flex items-center gap-3 border-b border-line bg-panel-alt px-(--zygma-gutter,0.75rem) py-2">
         <x-zygma-tile :tone="$tone" size="sm" round class="[&_svg]:size-3.5">{{ $icon ?? '' }}</x-zygma-tile>
         <h3 class="text-[0.8125rem] font-semibold text-content">{{ $title }}</h3>
     </header>

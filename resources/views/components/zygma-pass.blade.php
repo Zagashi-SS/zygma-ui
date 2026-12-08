@@ -45,7 +45,8 @@
     // carbon, paper, noir o linen. Así una cara se viste con la textura de otra,
     // como la marca al centro de mirror sobre el metal de access.
     'material' => null,
-    // light | dark. Sin valor, se deduce de la luminancia del color.
+    // light | dark. Sin valor, se deduce de la luminancia del color si es
+    // hex; con otro valor (`var()`, `oklch()`, un nombre) va claro.
     'tone' => null,
     'font' => null,
 ])
@@ -71,6 +72,19 @@
 
     $caption ??= in_array($style, ['access', 'specimen', 'aurora', 'ledger', 'forge', 'club'], true) ? __("zygma-ui::pass.captions.$style") : null;
     $issuer ??= $brand;
+
+    // Con `role="img"` los hijos no se exponen: el nombre lleva todo lo que
+    // pintan las caras, también lo que dice el QR.
+    $nombre = implode(' · ', array_filter([
+        $brand,
+        $caption,
+        $name,
+        $role,
+        $tier,
+        filled($since) ? __('zygma-ui::pass.member_since', ['year' => $since]) : null,
+        filled($id) ? __('zygma-ui::pass.no').' '.$id : null,
+        $qr,
+    ], 'filled'));
 
     // Cada estilo es una cara sobre un material; metal y cromo van en shader.
     $material = in_array($material, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $material : match ($style) {
@@ -102,8 +116,7 @@
             box-shadow: 0 1.4cqw 3.2cqw -1.4cqw rgb(0 0 0 / 0.45), inset 0 0.15cqw 0 rgb(255 255 255 / 0.18);
             {{ $font ? "font-family: {$font};" : '' }}
         "
-        role="img"
-        aria-label="{{ trim(implode(' · ', array_filter([$brand, $name, $id]))) }}"
+        @if ($nombre) role="img" aria-label="{{ $nombre }}" @endif
     >
         @include('zygma-ui::parts.material', ['shader' => $shader, 'seed' => crc32((string) ($brand.$id)) % 1000 / 100])
 

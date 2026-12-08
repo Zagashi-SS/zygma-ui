@@ -94,4 +94,10 @@ class BadgeTest extends TestCase
         $this->assertMatchesRegularExpression('/<span[^>]*data-tooltip="Desde 2024"/', $html);
         $this->assertMatchesRegularExpression('/<span[^>]*class="[^"]*ml-2/', $html);
     }
+
+    /** Junto a un dato, pegada al signo que le sigue: sin salto final que se pinte como espacio (DUI-75). */
+    public function test_no_deja_un_espacio_antes_del_punto(): void
+    {
+        $this->assertStringEndsWith('</span>.', Blade::render('Estado <x-zygma-badge tone="success">Pagada</x-zygma-badge>.'));
+    }
 }

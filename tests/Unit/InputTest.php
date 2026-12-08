@@ -128,6 +128,52 @@ class InputTest extends TestCase
         }
     }
 
+    /**
+     * La contraseña trae su botón de ver (DUI-80): un `<button type="button">`
+     * para que no envíe el formulario, con rótulo fijo y `aria-pressed`, y el
+     * campo cambia de tipo desde Alpine. El aviso de Bloq Mayús es una región
+     * viva que ya está en la página, vacía.
+     */
+    public function test_la_contrasena_trae_su_boton_de_ver_y_el_aviso_de_mayusculas(): void
+    {
+        $html = $this->render('<x-zygma-input label="Contraseña" type="password" wire:model="clave" autocomplete="new-password" />');
+
+        $this->assertMatchesRegularExpression('/<input type="password" x-bind:type="ver \? \'text\' : \'password\'"[^>]*autocomplete="new-password"/', $html);
+        $this->assertMatchesRegularExpression('/<button type="button" x-on:click="ver = ! ver"[^>]*aria-pressed="false"[^>]*aria-label="'.preg_quote(__('zygma-ui::input.show_password'), '/').'"/', $html);
+        $this->assertMatchesRegularExpression('/<p role="status"[^>]*x-text="mayus \?/', $html);
+        $this->assertStringContainsString('x-data="{ ver: false, mayus: false }"', $html);
+        $this->assertMatchesRegularExpression('/<input type="password"[^>]*class="[^"]*\bpe-9\b/', $html);
+    }
+
+    /** Fuera de la contraseña, y en la caja de un afijo, no hay botón. */
+    public function test_sin_contrasena_o_con_afijo_no_hay_boton_de_ver(): void
+    {
+        foreach (['<x-zygma-input label="Alias" />', '<x-zygma-input label="PIN" type="password" prefix="#" />'] as $blade) {
+            $html = $this->render($blade);
+
+            $this->assertStringNotContainsString('aria-pressed', $html, $blade);
+            $this->assertStringNotContainsString('role="status"', $html, $blade);
+        }
+    }
+
+    /** Deshabilitada, el botón tampoco se pulsa: el campo no cuenta. */
+    public function test_la_contrasena_deshabilitada_apaga_su_boton(): void
+    {
+        $this->assertMatchesRegularExpression('/<button type="button"[^>]*aria-pressed="false"[^>]*disabled/', $this->render('<x-zygma-input type="password" disabled />'));
+    }
+
+    /**
+     * Con error, el aviso se corre a la izquierda del botón (la clase
+     * `zygma-campo-clave`) y el campo deja aire para los dos.
+     */
+    public function test_la_contrasena_con_error_deja_aire_para_el_aviso_y_el_boton(): void
+    {
+        $html = $this->conError('clave', '<x-zygma-input type="password" wire:model="clave" />');
+
+        $this->assertMatchesRegularExpression('/<div class="[^"]*zygma-campo-invalid[^"]*zygma-campo-clave/', $html);
+        $this->assertMatchesRegularExpression('/<input type="password"[^>]*class="[^"]*\bpe-16\b/', $html);
+    }
+
     /** La clase que pone quien lo usa es del bloque, que es lo que se coloca. */
     public function test_la_clase_va_al_bloque_y_no_al_control(): void
     {
@@ -135,6 +181,18 @@ class InputTest extends TestCase
 
         $this->assertMatchesRegularExpression('/<div[^>]*class="[^"]*md:col-span-2/', $html);
         $this->assertDoesNotMatchRegularExpression('/<input[^>]*md:col-span-2/', $html);
+    }
+
+    /**
+     * La cursiva y el candado cuelgan de `:read-only` en el control, así que
+     * `readonly` tiene que llegar a él. Con `:readonly="false"`, como el slug
+     * de un registro nuevo, no llega nada y el campo se edita.
+     */
+    public function test_solo_lectura_llega_al_control_y_false_no(): void
+    {
+        $this->assertMatchesRegularExpression('/<input[^>]*readonly/', $this->render('<x-zygma-input wire:model="slug" readonly />'));
+        $this->assertMatchesRegularExpression('/<textarea[^>]*readonly/', $this->render('<x-zygma-input wire:model="nota" rows="3" readonly />'));
+        $this->assertStringNotContainsString('readonly', $this->render('<x-zygma-input wire:model="slug" :readonly="false" />'));
     }
 
     public function test_con_filas_es_un_area_de_texto(): void
@@ -300,16 +358,26 @@ class InputTest extends TestCase
         $this->assertStringContainsString(e("titulo: (titulo) || ''"), $html);
         $this->assertStringContainsString('zygma-cell-enter', $html);
         $this->assertStringContainsString('zygma-cell-save', $html);
+        // Tab y la salida del foco salen desde la raíz, dentro de la celda
+        // (DUI-66): Tab reenviado como Escape, y `zygma-cell-leave`.
+        $this->assertStringContainsString(e("new KeyboardEvent('keydown', { key: 'Tab', shiftKey: e.shiftKey, bubbles: true, cancelable: true })"), $html);
+        $this->assertStringContainsString('zygma-cell-leave', $html);
+        $this->assertStringContainsString('x-on:focusout="salir($event)"', $html);
         $this->assertStringNotContainsString('<label', $html);
         $this->assertStringNotContainsString('Lo que haga falta', $html);
 
         // En grande, la gramática de un diálogo (DUI-43): su caja y su telón,
-        // el distintivo en la cabecera y los botones de la casa en el pie.
+        // el distintivo en la cabecera y los botones de la casa en el pie. Es
+        // un `<dialog>` que se abre con `showModal()` (DUI-66): lo de fuera
+        // queda `inert` sin código, y el telón es su `::backdrop`.
         $this->assertStringContainsString('zygma-dialog-chrome', $html);
-        $this->assertStringContainsString('zygma-dialog-backdrop', $html);
+        $this->assertMatchesRegularExpression('/<template x-teleport="body">\s*<dialog\s+x-ref="panel"/', $html);
+        $this->assertStringContainsString('showModal()', $html);
+        $this->assertStringContainsString('backdrop:bg-', $html);
+        $this->assertStringNotContainsString('x-ref="telon"', $html);
         $this->assertStringContainsString('zygma-tile', $html);
         $this->assertMatchesRegularExpression('/<button[^>]*type="button"[^>]*zygma-btn-primary|<button[^>]*zygma-btn-primary[^>]*type="button"/s', $html);
-        $this->assertStringContainsString(e("avisar('zygma-cell-save')"), $html);
+        $this->assertStringContainsString('x-on:click="avisar(\'zygma-cell-save\')"', $html);
 
         // Sin `rows`, `cell` no cambia nada: el campo de una línea es del motor.
         $this->assertStringNotContainsString('x-teleport', $this->render('<x-zygma-input cell />'));

@@ -93,16 +93,20 @@
 
     $movimiento = in_array($effect, ['beam', 'comet', 'lava'], true) ? "zygma-tile-{$effect}" : null;
 
+    // El color y el movimiento van sin clave: pueden ser null, y PHP 8.5
+    // depreca la clave null aunque la condición sea falsa (DUI-73).
+    $clases = ['zygma-tile', $caja, ...array_filter([$color, $movimiento]), 'zygma-tile-halo' => $halo, 'zygma-tile-pulse' => $pulse];
+
     $trazo = 'viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" '
         .'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.tile-styles') !!}</style>
-@endonce
+@endassets
 
 <span
-    {{ $attributes->class(['zygma-tile', $caja, $color => $color !== null, 'zygma-tile-halo' => $halo, 'zygma-tile-pulse' => $pulse, $movimiento => $movimiento !== null])->style($variables) }}
+    {{ $variables === [] ? $attributes->class($clases) : $attributes->class($clases)->style($variables) }}
     @if ($label) role="img" aria-label="{{ $label }}" @else aria-hidden="true" @endif
 >
     @if ($slot->hasActualContent())

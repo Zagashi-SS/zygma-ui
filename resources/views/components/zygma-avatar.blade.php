@@ -28,7 +28,13 @@
 @php
     $medida = in_array($size, ['xs', 'sm', 'md', 'lg'], true) ? $size : 'sm';
 
-    $inicial = mb_strtoupper(mb_substr(trim((string) $label) ?: '?', 0, 1));
+    // La primera letra que se ve, no el primer punto de código: una bandera
+    // son dos, y una «é» escrita con su acento aparte, también (DUI-67).
+    $nombre = trim((string) $label) ?: '?';
+    $inicial = mb_strtoupper(function_exists('grapheme_substr') ? (string) grapheme_substr($nombre, 0, 1) : mb_substr($nombre, 0, 1));
+
+    // `image=""` es sin imagen: salía la inicial sin fondo (DUI-67).
+    $image = filled($image) ? $image : null;
 
     // El icono llega como marcado: `svg('lucide-user')` devuelve un
     // `Htmlable` y pasa tal cual, con el mismo contrato que un slot. Un texto
@@ -52,17 +58,20 @@
     };
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.avatar-styles') !!}</style>
-@endonce
+@endassets
 
 <span
-    {{ $attributes->class(['zygma-avatar', 'zygma-avatar-'.$medida, 'zygma-avatar-cuadrada' => $square, $fondo => $fondo !== null]) }}
-    @if ($color && ! $image) style="background-color: {{ $color }}; color: #fff" @endif
+    {{ $attributes->class(['zygma-avatar', 'zygma-avatar-'.$medida, 'zygma-avatar-cuadrada' => $square, ...array_filter([$fondo])]) }}
+    {{-- El texto contrasta solo con un color que el componente no controla;
+         el blanco queda de respaldo donde `contrast-color()` no llegue. --}}
+    @if ($color && ! $image) style="background-color: {{ $color }}; color: #fff; color: contrast-color({{ $color }})" @endif
     aria-hidden="true"
 >
     @if ($image)
-        <img src="{{ $image }}" alt="">
+        {{-- Un avatar por fila: los de abajo esperan a que se vean. --}}
+        <img src="{{ $image }}" alt="" loading="lazy" decoding="async">
     @elseif ($icon)
         {!! $pinta($icon) !!}
     @else

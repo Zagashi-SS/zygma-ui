@@ -18,6 +18,11 @@
     área a un panel grande y centrado, con Guardar (`zygma-cell-save`) y
     Cancelar. Escape y Tab son de la celda: como el área vive en el `body`,
     su Escape no subiría hasta ella, así que se reenvía desde la raíz.
+
+    Con `type="password"` trae lo que traía la contraseña de TallStackUI
+    (DUI-80): un botón al final para ver lo escrito, con `aria-pressed`, y
+    un aviso mientras Bloq Mayús está activado. Sin prop nuevo: es la
+    contraseña de siempre. Con prefijo o sufijo no lleva botón.
 --}}
 @props([
     'label' => null,
@@ -34,6 +39,19 @@
     // 125050. La propiedad enlazada guarda un ENTERO de centavos.
     'money' => false,
     'decimals' => 2,
+    // Modo número: los decimales que lleva, 0 para un entero. El campo enseña
+    // «1,250.5» y lo que viaja es el número, 1250.5, o null si queda vacío.
+    // `min` y `max` lo recortan al salir. Lo pide x-zygma-number.
+    'number' => null,
+    // Con `number`, botones de paso a los lados —menos y más—, que respetan
+    // `min` y `max`; las flechas del teclado hacen lo mismo. Ocupan el lugar
+    // del prefijo y del sufijo.
+    'stepper' => false,
+    // Modo teléfono: las ladas que ofrece, como las arma
+    // `Support\Paises::telefonos()`, y la elegida al empezar. Lo que viaja es
+    // el número internacional: «+525512345678». Lo pide x-zygma-phone.
+    'phone' => null,
+    'country' => null,
     // `sm` mide 32 px con radio de 8: el alto de los controles de una tabla,
     // para un filtro que va en su barra. `xs`, 28 px con radio de 6 y texto
     // de 13: el de la piel densa (DUI-15). Sin él, los 36 px de un formulario.
@@ -50,35 +68,23 @@
 ])
 
 @php
-    // El nombre del campo sale del `wire:model`, que es el mismo que usa el
-    // validador: así el error se pinta sin repetirlo en un prop.
-    //
-    // Se busca por prefijo y no por una lista de variantes: los modificadores
-    // se encadenan —`wire:model.live.debounce.400ms`— y enumerarlos deja
-    // fuera todas las combinaciones menos las tres que a uno se le ocurran.
-    $campoDelModelo = null;
-
-    foreach ($attributes->getAttributes() as $clave => $valor) {
-        if ($clave === 'wire:model' || str_starts_with($clave, 'wire:model.')) {
-            $campoDelModelo = $valor;
-
-            break;
-        }
-    }
-
-    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
-    // el morph de Livewire tomara el campo por otro y lo reemplazara, y con
-    // `.live` se perdía el foco a media escritura.
-    $uid = $id ?? 'zygma-input-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
-
-    // `$errors` lo comparte un middleware del grupo `web`, y un paquete no
-    // puede dar por hecho que está dentro de él: una plantilla de correo, un
-    // PDF o una prueba renderizan sin sesión.
+    // Enlace, id y error salen de `Support\Campo`, el mismo para todos los campos (DUI-55).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-input', $id, $errors ?? null);
+    $uid = $pieza->id;
     $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    $conError = $pieza->error !== null;
+    $describe = $pieza->describe($hint);
 
     $esArea = $rows !== null;
     $cell = $cell && $esArea;
+
+    // Los tres modos en que lo que viaja no es lo que se ve: el valor lo
+    // tiene un elemento de Alpine alrededor del control, y no el control.
+    $numero = $number !== null && ! $money && ! $esArea;
+    $telefono = is_array($phone) && $phone !== [] && ! $money && ! $numero && ! $esArea;
+    $conMotor = $money || $numero || $telefono;
+    $conPasos = $numero && $stepper;
+    $lada = $telefono ? (array_key_exists((string) $country, $phone) ? (string) $country : (string) array_key_first($phone)) : null;
 
     // La celda: la lógica del área y su ancla, que es el borde de arriba del
     // <td> con alto cero, para que el área empiece en su esquina y crezca
@@ -103,45 +109,93 @@
                 contextElement: td,
             };
         },
-        avisar(nombre) {
-            const raiz = this.raiz, area = this.$refs.area;
-            this.$nextTick(() => raiz.dispatchEvent(new CustomEvent(nombre, { bubbles: true, detail: { value: area.value } })));
+        // Con los modificadores de la tecla, que el `CustomEvent` no lleva: con
+        // Ctrl, la celda guarda y pide fila.
+        avisar(nombre, e = null) {
+            const raiz = this.raiz, area = this.$refs.area, ctrlKey = !! e?.ctrlKey, metaKey = !! e?.metaKey;
+            // Desde el diálogo, se cierra antes de avisar (DUI-66): abierto, lo
+            // de fuera está `inert`, y la celda no podría tomar el foco al guardar.
+            if (this.$refs.panel.open) this.$refs.panel.close();
+            this.$nextTick(() => raiz.dispatchEvent(new CustomEvent(nombre, { bubbles: true, detail: { value: area.value, ctrlKey, metaKey } })));
         },
         tecla(e) {
+            // A media composición (IME), Enter y Escape son del IME: ni guardan
+            // ni cancelan, y no llegan a la celda.
+            if (e.isComposing || e.keyCode === 229) { if (e.key === 'Enter' || e.key === 'Escape') e.stopPropagation(); return }
+            // Escape no sale del área: el `body` lo llevaría a `window`, donde lo
+            // oyen un slide o un diálogo de fuera. La celda recibe el reenviado.
             if (e.key === 'Escape') {
                 e.preventDefault();
-                if (this.grande) { e.stopPropagation(); this.cancelar(); return }
+                e.stopPropagation();
+                if (this.grande) { this.cancelar(); return }
                 this.raiz.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+                return;
+            }
+            // Tab, anclada, sale reenviado desde la raíz, como Escape (DUI-66):
+            // el motor lo oye en la celda, sin `window` ni `_x_teleportBack`.
+            // El reenviado burbujea, así que quien oye en `window` lo sigue
+            // oyendo. En grande, Tab es del panel (`atrapar`).
+            if (e.key === 'Tab' && ! this.grande) {
+                e.preventDefault();
+                e.stopPropagation();
+                this.raiz.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', shiftKey: e.shiftKey, bubbles: true, cancelable: true }));
                 return;
             }
             if (e.key !== 'Enter') return;
             if (this.grande) {
-                if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.avisar('zygma-cell-save') }
+                if (e.ctrlKey || e.metaKey) { e.preventDefault(); this.avisar('zygma-cell-save', e) }
                 return;
             }
             if (e.shiftKey) return;
             e.preventDefault();
             if (e.altKey) { document.execCommand('insertText', false, '\n'); return }
-            this.avisar('zygma-cell-enter');
+            this.avisar('zygma-cell-enter', e);
         },
-        // Entra como un diálogo: sube 8 px y crece de 98 %, con el telón
-        // apareciendo; con movimiento reducido, sin animar.
+        // Entra como un diálogo modal (DUI-66): sube 8 px y crece de 98 %, con
+        // el telón apareciendo; con movimiento reducido, sin animar.
         agrandar() {
             this.grande = true;
             this.$nextTick(() => {
+                this.$refs.panel.showModal();
                 this.$refs.area.focus();
                 if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
                 const entrada = { duration: 200, easing: 'ease-out' };
                 this.$refs.panel.animate([{ opacity: 0, transform: 'translateY(8px) scale(0.98)' }, { opacity: 1, transform: 'none' }], entrada);
-                this.$refs.telon.animate([{ opacity: 0 }, { opacity: 1 }], entrada);
+                this.$refs.panel.animate([{ opacity: 0 }, { opacity: 1 }], { ...entrada, pseudoElement: '::backdrop' });
             });
         },
-        cancelar() { this.grande = false; this.$nextTick(() => this.$refs.area.focus()) },
+        cancelar() {
+            this.grande = false;
+            if (this.$refs.panel.open) this.$refs.panel.close();
+            this.$nextTick(() => this.$refs.area.focus());
+        },
+        // La salida del foco, avisada desde la raíz con `zygma-cell-leave`
+        // (DUI-66): a algo enfocable fuera del área y de su panel. A un hueco
+        // sin foco no, como en el motor: cortaría una elección a medias.
+        salir(e) {
+            const a = e.relatedTarget;
+            if (! a || this.$refs.panel.contains(a) || this.raiz.contains(a)) return;
+            this.raiz.dispatchEvent(new CustomEvent('zygma-cell-leave', { bubbles: true, detail: { relatedTarget: a } }));
+        },
+        // En grande el panel es un diálogo: Tab recorre el área y sus dos
+        // botones sin salir —en `window` la celda lo tomaría por guardar y
+        // avanzar— y Escape desde un botón vuelve, como desde el área.
+        atrapar(e) {
+            if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); this.cancelar(); return }
+            if (e.key !== 'Tab') return;
+            e.preventDefault();
+            e.stopPropagation();
+            const paradas = [...this.$refs.panel.querySelectorAll('textarea, button')].filter((el) => ! el.closest('[hidden]'));
+            const i = paradas.indexOf(document.activeElement);
+            paradas[(i + (e.shiftKey ? -1 : 1) + paradas.length) % paradas.length].focus();
+        },
     }
     JS;
     $logicaCelda = str_replace('__TITULO__', $titleFrom ?? 'null', $logicaCelda);
     $acento = 'var(--ui-primary-500,var(--color-primary-500))';
-    $panelAnclado = "w-96 border-2 border-[{$acento}]";
+    // 24rem, sin pasar del ancho de la ventana: en un celular de 360 px el ⤢
+    // quedaba fuera, y es la vía al salto de línea donde no hay Mayús+Enter.
+    $panelAnclado = "w-96 max-w-[calc(100vw-10px)] border-2 border-[{$acento}]";
     // En grande, la caja de x-zygma-dialog (DUI-43): su superficie, radio,
     // borde y sombra. La superficie sale de zygma-dialog.css, que la
     // aplicación importa; `bg-panel` queda debajo de respaldo.
@@ -149,7 +203,11 @@
         .'shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]';
     // El dinero siempre va en caja, lleve símbolo o no: es la rama que monta
     // el elemento de Alpine, y sin ella el campo se queda sin conversión.
-    $conAfijo = ! $esArea && ($prefix !== null || $suffix !== null || $money);
+    $conAfijo = ! $esArea && ($prefix !== null || $suffix !== null || $conMotor);
+
+    // La contraseña con su botón de ver: solo en el campo suelto, porque en
+    // la caja de un afijo el final es del sufijo.
+    $esClave = $type === 'password' && ! $esArea && ! $conAfijo;
 
     // El campo mide 36 px de fuera a fuera, con afijos o sin ellos. Dentro de
     // la caja el marco lo pone ella, así que al campo le sobran sus dos
@@ -169,10 +227,11 @@
         ? svg($icon, ($mini || $chico ? 'size-3.5 stroke-[1.5]' : 'size-4').' shrink-0', ['aria-hidden' => 'true'])
         : null;
 
-    // En modo dinero el `wire:model` NO va al control: va al elemento de
-    // Alpine que envuelve al campo, que es quien tiene los centavos. Lo que se
-    // teclea es texto con comas y no serviría para guardar.
-    $delCampo = $money
+    // En modo dinero, número o teléfono el `wire:model` NO va al control: va
+    // al elemento de Alpine que envuelve al campo, que es quien tiene el
+    // valor. Lo que se teclea es texto con comas o espacios y no serviría
+    // para guardar.
+    $delCampo = $conMotor
         ? $attributes->except(['class'])->whereDoesntStartWith('wire:model')
         : $attributes->except(['class']);
 
@@ -187,6 +246,9 @@
                 default => 'rounded-md px-3',
             },
             $mini ? 'ps-7' : ($chico ? 'ps-8' : 'ps-9') => $icono !== null,
+            // El aire del botón de ver y, con error, también el del aviso.
+            'pe-9' => $esClave && ! $conError,
+            'pe-16' => $esClave && $conError,
             'placeholder:text-content-subtle focus:outline-none',
             'disabled:cursor-not-allowed disabled:opacity-60',
             $alto,
@@ -195,18 +257,29 @@
             'rounded-none' => $conAfijo,
             // El dinero se lee por la derecha, que es donde coinciden los
             // puntos decimales de una columna.
-            'text-right tabular-nums' => $money,
+            'text-right tabular-nums' => $money || $numero,
+            'tabular-nums' => $telefono,
         ]);
 
     // El enlace de Alpine con Livewire, igual que en <x-zygma-select>:
     // `x-modelable` expone `centavos` y el `wire:model` del elemento se ata a
     // esa propiedad en vez de al texto del campo.
-    $alpine = $money
-        ? $attributes->whereStartsWith('wire:model')->merge([
+    $limite = fn (string $nombre): ?float => is_numeric($attributes->get($nombre)) ? (float) $attributes->get($nombre) : null;
+    $alpine = match (true) {
+        $money => $attributes->whereStartsWith('wire:model')->merge([
             'x-data' => 'zygmaMoney({ decimales: '.(int) $decimals.' })',
             'x-modelable' => 'centavos',
-        ])
-        : new \Illuminate\View\ComponentAttributeBag;
+        ]),
+        $numero => $attributes->whereStartsWith('wire:model')->merge([
+            'x-data' => 'zygmaNumber('.\Illuminate\Support\Js::from(['decimales' => (int) $number, 'min' => $limite('min'), 'max' => $limite('max')]).')',
+            'x-modelable' => 'valor',
+        ]),
+        $telefono => $attributes->whereStartsWith('wire:model')->merge([
+            'x-data' => 'zygmaPhone('.\Illuminate\Support\Js::from(['paises' => $phone, 'pais' => $lada]).')',
+            'x-modelable' => 'valor',
+        ]),
+        default => new \Illuminate\View\ComponentAttributeBag,
+    };
 
     // Un ancho que llega en `class` gana al de siempre: los dos juntos, el
     // `w-full` ganaba por el orden de la hoja y el buscador de una barra
@@ -217,40 +290,50 @@
     $marco = [
         'zygma-campo-invalid' => $conError,
         'zygma-campo-invalid-area' => $conError && $esArea,
-        'zygma-campo-invalid-sufijo' => $conError && $suffix !== null,
+        'zygma-campo-clave' => $esClave,
     ];
 @endphp
 
 @unless ($cell)
-@once('zygma-ui.input-styles')
-<style>{!! app('zygma-ui.input-styles') !!}</style>
-@endonce
+@include('zygma-ui::parts.hojas.input')
 @endunless
 
-{{-- El JS sólo entra si hay un campo de dinero en la página: un formulario de
-     texto no paga la conversión que no usa. --}}
-@if ($money)
-    @once('zygma-ui-money')
+{{-- La lada abre el mismo panel que x-zygma-select: su hoja y la del cromo. --}}
+@if ($telefono)
+@include('zygma-ui::parts.hojas.dialog')
+@include('zygma-ui::parts.hojas.select')
+@endif
+
+{{-- El JS sólo entra si hay un campo de dinero, número o teléfono en la
+     página: un formulario de texto no paga la conversión que no usa. --}}
+@if ($conMotor)
+    @assets
     <script>{!! app('zygma-ui.money') !!}</script>
-    @endonce
+    @endassets
 @endif
 
 @if ($cell)
     {{-- La raíz se queda en la celda, sin medir nada: el área sale al `body`. --}}
     <div x-data="{{ $logicaCelda }}" x-id="['zygma-area-titulo']" class="contents">
+        {{-- El panel es un `<dialog>` (DUI-66). Anclado va cerrado y a la vista
+             por su clase, como un elemento cualquiera; en grande se abre con
+             `showModal()`: lo de fuera queda `inert` sin código, y el telón es
+             su `::backdrop`. Así, al cerrar, el foco vuelve al área y no a la
+             celda, que lo tenía al montarse. Sale al `body` con `x-teleport`:
+             el motor sigue `_x_teleportBack` para contarlo como de la celda. --}}
         <template x-teleport="body">
-            <div>
-                <div x-ref="telon" x-bind:hidden="! grande" x-on:click="cancelar()" class="zygma-dialog-backdrop fixed inset-0 z-40 bg-black/45" aria-hidden="true"></div>
-
-                <div
+                <dialog
                     x-ref="panel"
                     x-anchor.fixed.bottom-start="ancla()"
-                    x-bind:role="grande ? 'dialog' : null"
-                    x-bind:aria-modal="grande ? 'true' : null"
+                    x-on:keydown="grande && atrapar($event)"
+                    x-on:focusout="salir($event)"
+                    x-on:cancel.prevent="cancelar()"
+                    x-on:click="grande && $event.target === $el && cancelar()"
+                    x-bind:role="grande ? null : 'none'"
                     x-bind:aria-labelledby="grande ? $id('zygma-area-titulo') : null"
-                    x-bind:style="{ minWidth: grande ? null : ancho + 'px' }"
+                    x-bind:style="{ minWidth: grande ? null : `min(${ancho}px, 100vw - 10px)` }"
                     x-bind:class="grande ? @js($panelGrande) : @js($panelAnclado)"
-                    class="z-50 flex flex-col bg-panel"
+                    class="inset-auto z-50 m-0 flex flex-col bg-panel p-0 text-content backdrop:bg-[var(--ui-dialog-backdrop,rgb(0_0_0/0.45))] backdrop:backdrop-blur-[3px]"
                 >
                     {{-- La cabecera de x-zygma-dialog: el distintivo, con un icono de
                          nota, y el título que da la celda. --}}
@@ -266,6 +349,7 @@
                         rows="3"
                         x-init="$nextTick(() => { $el.focus(); $el.setSelectionRange($el.value.length, $el.value.length) })"
                         x-on:keydown="tecla($event)"
+                        x-bind:enterkeyhint="grande ? 'enter' : 'done'"
                         x-bind:class="grande ? 'mx-5 mt-4 mb-5 w-auto! flex-1 field-sizing-fixed rounded-lg border! border-line! bg-panel! px-3! focus:border-[var(--ui-primary-500,var(--color-primary-500))]!' : 'field-sizing-content max-h-[calc(8lh+1rem)]'"
                         {{ $attributes->except(['class'])->class([
                             'block min-h-[calc(3lh+1rem)] w-full resize-none border-0 bg-transparent px-4 py-2 text-base sm:text-sm text-content outline-none',
@@ -282,8 +366,7 @@
                         <x-zygma-btn type="button" variant="ghost" x-on:click="cancelar()">{{ __('zygma-ui::input.cancel') }}</x-zygma-btn>
                         <x-zygma-btn type="button" variant="primary" x-on:click="avisar('zygma-cell-save')">{{ __('zygma-ui::input.save') }}</x-zygma-btn>
                     </div>
-                </div>
-            </div>
+                </dialog>
         </template>
     </div>
 @else
@@ -305,58 +388,156 @@
 
     @if ($conAfijo)
         <div @class(['zygma-campo-caja', 'zygma-campo-caja-sm' => $chico, 'zygma-campo-caja-xs' => $mini] + $marco) {{ $alpine }}>
-            @isset($prefix)
-                <span class="zygma-campo-afijo">{{ $prefix }}</span>
-            @endisset
+            @if ($conPasos)
+                <button type="button" class="zygma-campo-afijo zygma-campo-paso" x-on:click="paso(-1)"
+                        x-bind:disabled="limiteBajo()" aria-label="{{ __('zygma-ui::input.decrease') }}"
+                        @disabled($attributes->get('disabled'))>
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>
+                </button>
+            @elseif ($telefono)
+                {{-- La lada: un botón con la bandera y el código que abre el
+                     mismo panel que x-zygma-select —sus clases, su búsqueda, sus
+                     filas con bandera—, en vez de la lista del navegador, que
+                     no enseña banderas y se ve distinta en cada sistema. --}}
+                <button type="button" x-ref="disparadorLada" class="zygma-campo-afijo cursor-pointer"
+                        x-on:click="abierto ? cerrar() : abrir()" x-on:keydown.down.prevent="abrir()"
+                        aria-haspopup="listbox" x-bind:aria-expanded="abierto" aria-controls="{{ $uid }}-ladas"
+                        x-bind:aria-label="@js(__('zygma-ui::input.phone_country')) + ': ' + paises[pais].nombre + ' +' + paises[pais].codigo"
+                        aria-label="{{ __('zygma-ui::input.phone_country') }}: {{ $phone[$lada]['nombre'] }} +{{ $phone[$lada]['codigo'] }}"
+                        @disabled($attributes->get('disabled'))>
+                    <span class="flex items-center gap-1.5 whitespace-nowrap tabular-nums" aria-hidden="true">
+                        <img src="{{ $phone[$lada]['bandera'] }}" x-bind:src="paises[pais].bandera" alt="" width="18" height="18" class="size-[18px] shrink-0 rounded-full shadow-[0_0_0_1px_rgb(0_0_0/0.1)]">
+                        <span x-text="'+' + paises[pais].codigo">+{{ $phone[$lada]['codigo'] }}</span>
+                        <svg class="size-3.5 opacity-70" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                </button>
 
-            @if ($money)
+                <template x-teleport="body">
+                    <div x-ref="panelLada" x-show="abierto" x-cloak
+                         x-on:keydown.escape.prevent.stop="cerrar(true)"
+                         x-on:click.outside="if (! $refs.disparadorLada.contains($event.target)) cerrar()"
+                         x-transition:enter="transition ease-out duration-150" x-transition:enter-start="opacity-0 -translate-y-1" x-transition:enter-end="opacity-100 translate-y-0"
+                         x-anchor.fixed.bottom-start.offset.6="abierto && { getBoundingClientRect: () => $root.getBoundingClientRect(), contextElement: $root }"
+                         x-bind:style="{ width: abierto ? $root.offsetWidth + 'px' : null }"
+                         class="zygma-select-panel zygma-dialog-chrome z-50 overflow-hidden rounded-lg border border-line backdrop-blur-md shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]">
+                        <div x-show="Object.keys(paises).length > 6" class="border-b border-line p-2">
+                            <input type="text" x-ref="buscaLada" x-model="busqueda"
+                                   x-on:keydown.down.prevent="mover(1)" x-on:keydown.up.prevent="mover(-1)" x-on:keydown.enter.prevent="elegir(activo)"
+                                   placeholder="{{ __('zygma-ui::select.search') }}" aria-label="{{ __('zygma-ui::select.search') }}" autocomplete="off" spellcheck="false"
+                                   class="w-full rounded border border-line bg-panel-alt/60 px-2.5 py-1.5 text-base text-content placeholder:text-content-muted focus:border-primary-600 focus:outline-none sm:text-sm dark:focus:border-primary-500">
+                        </div>
+                        <ul id="{{ $uid }}-ladas" role="listbox" aria-label="{{ __('zygma-ui::input.phone_country') }}" class="max-h-64 overflow-y-auto overscroll-contain"
+                            x-on:keydown.down.prevent="mover(1)" x-on:keydown.up.prevent="mover(-1)" x-on:keydown.enter.prevent="elegir(activo)">
+                            <template x-for="(iso, i) in visibles" :key="iso">
+                                <li>
+                                    <button type="button" role="option" tabindex="-1" x-bind:aria-selected="iso === pais"
+                                            x-on:click="elegir(i)" x-on:mouseenter="activo = i"
+                                            class="flex w-full cursor-pointer items-center gap-2.5 py-2 ps-3 pe-3 text-start text-sm transition-colors"
+                                            x-bind:class="{
+                                                'zygma-select-option-chosen font-semibold text-content': iso === pais,
+                                                'zygma-select-option-hover text-content': iso !== pais && activo === i,
+                                                'text-content-muted': iso !== pais && activo !== i,
+                                            }">
+                                        <span class="flex size-4 shrink-0 items-center justify-center rounded border transition-colors"
+                                              x-bind:class="iso === pais ? 'border-primary-600 bg-primary-600 dark:border-primary-500 dark:bg-primary-500' : 'border-content-subtle'">
+                                            <svg x-show="iso === pais" x-cloak class="size-2.5 text-white dark:text-content-invert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                                        </span>
+                                        <img x-bind:src="paises[iso].bandera" alt="" loading="lazy" decoding="async" width="20" height="20" class="size-5 shrink-0 rounded-full">
+                                        <span class="min-w-0 flex-1 truncate" x-text="paises[iso].nombre"></span>
+                                        <span class="shrink-0 text-xs font-normal text-content-muted tabular-nums" x-text="'+' + paises[iso].codigo"></span>
+                                    </button>
+                                </li>
+                            </template>
+                            <li x-show="! visibles.length" x-cloak class="px-3 py-6 text-center text-sm text-content-muted">{{ __('zygma-ui::input.phone_empty') }}</li>
+                        </ul>
+                    </div>
+                </template>
+            @elseif (isset($prefix))
+                <span class="zygma-campo-afijo">{{ $prefix }}</span>
+            @endif
+
+            @if ($money || $numero)
                 {{-- `type="text"` y no `number`: un campo numérico no admite
                      separadores de millares ni deja poner el cursor donde
                      haga falta. Lo que restringe la entrada es `alEscribir`. --}}
-                <input type="text" inputmode="decimal" autocomplete="off"
+                <input type="text" inputmode="{{ $numero && (int) $number === 0 ? 'numeric' : 'decimal' }}" autocomplete="off"
                        x-ref="campo" x-model="texto"
+                       @if ($conPasos) x-on:keydown.up.prevent="paso(1)" x-on:keydown.down.prevent="paso(-1)" @endif
                        x-on:focus="alEntrar()" x-on:input="alEscribir()" x-on:blur="alSalir()"
-                       {{ $campo }} @if ($conError) aria-invalid="true" @endif>
+                       {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
+            @elseif ($telefono)
+                {{-- El ejemplo del país hace de `placeholder`: dice cuántos
+                     dígitos van y cómo se agrupan. --}}
+                <input type="tel" inputmode="tel" autocomplete="tel-national"
+                       x-ref="campo" x-model="texto" x-on:input="alEscribir()" x-on:blur="alSalir()"
+                       @unless ($attributes->has('placeholder')) placeholder="{{ $phone[$lada]['ejemplo'] }}" x-bind:placeholder="paises[pais].ejemplo" @endunless
+                       {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
             @else
-                <input type="{{ $type }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif>
+                <input type="{{ $type }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
             @endif
 
-            @isset($suffix)
+            @if ($conPasos)
+                <button type="button" class="zygma-campo-afijo zygma-campo-paso" x-on:click="paso(1)"
+                        x-bind:disabled="limiteAlto()" aria-label="{{ __('zygma-ui::input.increase') }}"
+                        @disabled($attributes->get('disabled'))>
+                    <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>
+                </button>
+            @elseif (isset($suffix))
                 <span class="zygma-campo-afijo">{{ $suffix }}</span>
-            @endisset
+            @endif
         </div>
     @elseif ($esArea)
         <div @class(['relative'] + $marco)>
-            <textarea rows="{{ $rows }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif>{{ $slot }}</textarea>
+            <textarea rows="{{ $rows }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>{{ $slot }}</textarea>
         </div>
     @else
+        {{-- La contraseña envuelve campo y aviso en un `contents`: los dos
+             leen el mismo estado y la caja `relative` sigue midiendo solo el
+             campo, que es donde se centran el botón y el aviso de error. --}}
+        @if ($esClave)
+        <div x-data="{ ver: false, mayus: false }" class="contents">
+        @endif
         <div @class(['relative'] + $marco)>
             @if ($icono)
                 <span @class(['pointer-events-none absolute inset-y-0 start-0 flex items-center text-content-subtle', $mini ? 'ps-2' : ($chico ? 'ps-2.5' : 'ps-3')]) aria-hidden="true">
                     {{ $icono }}
                 </span>
             @endif
-            <input type="{{ $type }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif>
+            @if ($esClave)
+                {{-- Bloq Mayús se lee de cada tecla: el navegador no avisa
+                     cuando cambia, y al salir del campo el aviso se va. --}}
+                <input type="password" x-bind:type="ver ? 'text' : 'password'"
+                       x-on:keydown="mayus = $event.getModifierState?.('CapsLock') ?? false"
+                       x-on:keyup="mayus = $event.getModifierState?.('CapsLock') ?? false"
+                       x-on:blur="mayus = false"
+                       {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
+
+                {{-- El rótulo no cambia y `aria-pressed` dice si está a la
+                     vista: es el patrón de un botón de dos estados. --}}
+                <button type="button" x-on:click="ver = ! ver" x-bind:aria-pressed="ver ? 'true' : 'false'" aria-pressed="false"
+                        aria-label="{{ __('zygma-ui::input.show_password') }}" title="{{ __('zygma-ui::input.show_password') }}"
+                        @disabled($attributes->get('disabled'))
+                        @class([
+                            'absolute inset-y-0 end-0 flex cursor-pointer items-center justify-center text-content-subtle transition-colors hover:text-content focus-visible:text-content focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60',
+                            $mini ? 'w-7' : ($chico ? 'w-8' : 'w-9'),
+                        ])>
+                    <svg x-show="! ver" @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
+                    <svg x-show="ver" x-cloak @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.97 0 8.5 3.5 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.66 2.6"/><path d="M14.08 14.16a3 3 0 0 1-4.17-4.17"/><path d="M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 4.45-5.15"/><path d="m2 2 20 20"/></svg>
+                </button>
+            @else
+                <input type="{{ $type }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
+            @endif
         </div>
+
+        {{-- Siempre en la página y vacío hasta que hace falta: una región
+             viva que aparece con su texto no siempre se anuncia. Vacía no
+             ocupa alto. --}}
+        @if ($esClave)
+            <p role="status" class="mt-1.5 text-xs text-warning empty:mt-0" x-text="mayus ? @js(__('zygma-ui::input.caps_lock')) : ''"></p>
+        </div>
+        @endif
     @endif
 
-    {{-- El error. Sin esto el campo se validaba y quien lo usaba no se
-         enteraba de por qué no guardaba.
-
-         El `@if` no sobra: `MessageBag::has(null)` no pregunta por un campo
-         sin nombre, devuelve si hay ALGÚN error. Sin la guarda, un campo sin
-         `wire:model` —uno deshabilitado, uno de solo lectura— se cuelga el
-         primer error del formulario y dice que le falta un dato que no es
-         suyo. Se veía en la vitrina: el campo «Folio» acusaba el error del
-         alias. --}}
-    @if ($campoDelModelo)
-        @error($campoDelModelo)
-            <p class="mt-1.5 text-xs text-danger">{{ $message }}</p>
-        @enderror
-    @endif
-
-    @if ($hint)
-        <p class="mt-1.5 text-xs text-content-muted">{{ $hint }}</p>
-    @endif
+    @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
 </div>
 @endif

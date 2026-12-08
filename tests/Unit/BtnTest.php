@@ -58,7 +58,40 @@ class BtnTest extends TestCase
         return [
             'primario' => ['primary', 'zygma-btn-primary'],
             'destructivo' => ['danger', 'zygma-btn-danger'],
+            'éxito' => ['success', 'zygma-btn-success'],
+            'información' => ['info', 'zygma-btn-info'],
+            'aviso' => ['warning', 'zygma-btn-warning'],
         ];
+    }
+
+    /**
+     * Las variantes de estado (DUI-83) llevan el relieve entero del primario:
+     * su rampa en reposo, al pasar y al pulsar, el gris sin degradado cuando
+     * están cerradas y el gesto quieto con movimiento reducido. Si una se
+     * queda fuera de la regla de apagado, se lee pulsable aunque no lo sea.
+     */
+    /** El aviso va claro con tinta oscura: un ámbar con blanco encima se confunde con el primario. */
+    public function test_el_aviso_lleva_tinta_oscura(): void
+    {
+        $clases = $this->clases($this->render('<x-zygma-btn variant="warning">X</x-zygma-btn>'));
+
+        $this->assertStringContainsString('text-content ', $clases.' ');
+        $this->assertStringNotContainsString('text-white', $clases);
+    }
+
+    public function test_las_variantes_de_estado_llevan_todo_el_relieve(): void
+    {
+        $css = (string) file_get_contents(__DIR__.'/../../resources/css/zygma-btn.css');
+
+        foreach (['success', 'info', 'warning'] as $v) {
+            foreach (['from', 'to', 'hover-from', 'hover-to', 'press-from', 'press-to', 'shade', 'glow'] as $token) {
+                $this->assertStringContainsString("var(--ui-btn-$v-$token, #", $css, "falta --ui-btn-$v-$token con su respaldo");
+            }
+            $this->assertMatchesRegularExpression("/\\.zygma-btn-$v:hover \\{/", $css);
+            $this->assertMatchesRegularExpression("/\\.zygma-btn-$v:active \\{/", $css);
+            $this->assertMatchesRegularExpression("/\\.zygma-btn-$v:disabled:not\\(\\.zygma-btn-cargando\\)[^{]*\\{\\s*background-image: none;/", $css, "$v no se apaga");
+            $this->assertMatchesRegularExpression("/@media \\(prefers-reduced-motion: reduce\\) \\{[^}]*\\.zygma-btn-$v:hover/", $css, "$v no se queda quieta");
+        }
     }
 
     #[DataProvider('variantes')]
@@ -271,7 +304,7 @@ class BtnTest extends TestCase
 
         // El gancho tiene que estar en el botón, y en las tres variantes: la
         // fantasma no lleva clase de variante y se quedaría fuera.
-        foreach (['primary', 'danger', 'ghost'] as $variante) {
+        foreach (['primary', 'danger', 'success', 'info', 'warning', 'ghost'] as $variante) {
             $this->assertStringContainsString(
                 'zygma-btn ',
                 Blade::render('<x-zygma-btn variant="'.$variante.'">Hola</x-zygma-btn>'),
@@ -297,5 +330,15 @@ class BtnTest extends TestCase
 
         $this->assertStringContainsString('border-line', $this->clases($this->render('<x-zygma-btn pill variant="ghost">A</x-zygma-btn>')));
         $this->assertStringNotContainsString('border-line', $this->clases($this->render('<x-zygma-btn variant="ghost">A</x-zygma-btn>')));
+    }
+
+    /**
+     * Dentro de una frase, pegado al signo que le sigue (DUI-75): el salto de
+     * línea final de la vista se pintaba como espacio, «Pulsa [Guardar] .».
+     */
+    public function test_no_deja_un_espacio_antes_del_punto(): void
+    {
+        $this->assertStringEndsWith('</button>.', Blade::render('Pulsa <x-zygma-btn>Guardar</x-zygma-btn>.'));
+        $this->assertStringEndsWith('</a>.', Blade::render('Ve a <x-zygma-btn href="/ajustes">Ajustes</x-zygma-btn>.'));
     }
 }

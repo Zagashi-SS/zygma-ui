@@ -58,6 +58,9 @@ class SuperficieDeSeguridadTest extends TestCase
             '<x-zygma-pass name="A" :color="$c" />',
             '<x-zygma-pass.back :color="$c" />',
             '<x-zygma-orbit :items="[[\'label\' => \'A\', \'color\' => $c]]" />',
+            // DUI-67: los dos que quedaban fuera.
+            '<x-zygma-panel glow :tint="$c" />',
+            '<x-zygma-sheet :color="$c" />',
         ];
 
         foreach ($vistas as $blade) {

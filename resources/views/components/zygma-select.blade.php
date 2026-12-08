@@ -21,6 +21,10 @@
     // los controles de una tabla. `xs`, 28 px con radio de 6 y texto de 13:
     // el de la piel densa (DUI-15). Sin él, los 36 px de un formulario.
     'size' => 'md',
+    // Cerrado, lo elegido lleva su grupo delante —«Personal › Comida»—,
+    // porque fuera del panel el grupo hace falta. Sin él, para cuando el grupo
+    // solo ordena y no distingue: los países, con Latinoamérica primero.
+    'groupInLabel' => true,
 ])
 
 @php
@@ -42,23 +46,13 @@
         $flat[] = $option + ['group' => null];
     }
 
-    // El nombre del campo sale del `wire:model`, que es el mismo que usa el
-    // validador: así el error se pinta sin que haya que repetirlo en un prop.
-    $campoDelModelo = $attributes->get('wire:model.live')
-        ?? $attributes->get('wire:model.blur')
-        ?? $attributes->get('wire:model');
-
-    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
-    // el morph de Livewire tomara el campo por otro y lo reemplazara, y con
-    // `.live` se perdía el foco a media escritura.
-    $uid = $id ?? 'zygma-select-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
-
-    // `$errors` lo comparte un middleware del grupo `web`, y un paquete no
-    // puede dar por hecho que está dentro de él: una plantilla de correo, un
-    // PDF o una prueba renderizan sin sesión. Se asigna aquí para que tanto
-    // esta comprobación como el `@error` de abajo tengan siempre una bolsa.
+    // Enlace, id y error salen de `Support\Campo`, el mismo para todos los campos (DUI-55).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-select', $id, $errors ?? null);
+    $enlace = $pieza->enlace;
+    $uid = $pieza->id;
     $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    $conError = $pieza->error !== null;
+    $describe = $pieza->describe($hint);
 
     $chico = in_array($size, ['sm', 'xs'], true);
     $caja = match ($size) {
@@ -91,18 +85,20 @@
 
         [['value' => 'mx', 'label' => 'México', 'color' => '#e85002']]
         [['label' => 'América', 'options' => [['value' => 'mx', 'label' => 'México']]]]
+
+    El slot `action` es una acción fija al pie de la lista, la de crear lo que
+    no está (DUI-71). Lleva un botón o un enlace, que toma la forma de una
+    fila, y lee `search`, lo que se buscó: `wire:click="nuevoParentesco(search)"`.
 --}}
-@once
-    <style>{!! app('zygma-ui.select-styles') !!}</style>
+@include('zygma-ui::parts.hojas.select')
+@assets
     <script>{!! app('zygma-ui.select') !!}</script>
-@endonce
+@endassets
 
 {{-- La hoja del dibujo del vacío va aquí y no con el dibujo, que vive en el
      panel: lo que va dentro de un x-teleport no debe traer su propio estilo. --}}
 @if ($searchable)
-    @once('zygma-ui.empty-styles')
-        <style>{!! app('zygma-ui.empty-styles') !!}</style>
-    @endonce
+    @include('zygma-ui::parts.hojas.empty')
 @endif
 
 {{-- El `class` va a la raíz, y un ancho en él gana al de siempre, como en
@@ -129,9 +125,10 @@
             searchable: @js($searchable),
             searchUsing: @js($searchUsing),
             chosenLabel: @js(__('zygma-ui::select.chosen_count')),
+            groupInLabel: @js($groupInLabel),
         })"
         x-modelable="model"
-        {{ $attributes->only(['wire:model', 'wire:model.live', 'wire:model.blur', 'x-model']) }}
+        {{ $enlace }}
         @class(['relative', 'zygma-select-invalid' => $conError])
         @keydown.escape="escape($event)"
         @click.outside="if (! $refs.panel?.contains($event.target)) close()"
@@ -154,10 +151,16 @@
             aria-haspopup="listbox"
             :aria-expanded="open"
             aria-controls="{{ $uid }}-list"
+            {{-- Sin rótulo, en una barra, el nombre es el `aria-label` de
+                 quien lo usa: va aquí, a lo que se enfoca, y no a la raíz. --}}
+            {{ $attributes->only(['aria-label', 'aria-labelledby']) }}
+            @if ($conError) aria-invalid="true" @endif
+            @if ($describe) aria-describedby="{{ $describe }}" @endif
             @click="toggle()"
             @keydown.down.prevent="open ? move(1) : openPanel()"
             @keydown.up.prevent="open ? move(-1) : openPanel()"
             @keydown.enter.prevent="open ? choose(active) : openPanel()"
+            @keydown.tab="toAction($event)"
             class="zygma-select-field flex {{ $caja }} w-full cursor-pointer items-center gap-2 overflow-hidden border border-content-subtle bg-transparent text-start text-content transition-colors hover:border-content-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-600 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-content-subtle dark:focus-visible:ring-primary-500"
         >
             <span class="min-w-0 flex-1 truncate" x-show="!count" x-cloak>
@@ -184,7 +187,7 @@
                     <span class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded text-[0.625rem] font-bold leading-none text-white"
                           :style="chosenOption.image ? {} : { backgroundColor: chosenOption.color }">
                         <template x-if="chosenOption.image">
-                            <img :src="chosenOption.image" alt="" class="size-full object-cover">
+                            <img :src="chosenOption.image" alt="" loading="lazy" decoding="async" class="size-full object-cover">
                         </template>
                         <template x-if="!chosenOption.image">
                             <span x-text="chosenOption.label.charAt(0).toUpperCase()"></span>
@@ -288,9 +291,13 @@
                             x-text="item.group"
                         ></p>
 
+                        {{-- Fuera del orden de Tab: la lista se recorre con
+                             las flechas, y Tab salta del buscador a la acción
+                             del pie sin pasar por cada opción. --}}
                         <button
                             type="button"
                             role="option"
+                            tabindex="-1"
                             :aria-selected="isChosen(item.value)"
                             @click="choose(i)"
                             @mouseenter="active = i"
@@ -322,7 +329,7 @@
                                 <span class="flex size-5 shrink-0 items-center justify-center overflow-hidden rounded text-[0.625rem] font-bold leading-none text-white"
                                       :style="item.image ? {} : { backgroundColor: item.color }">
                                     <template x-if="item.image">
-                                        <img :src="item.image" alt="" class="size-full object-cover">
+                                        <img :src="item.image" alt="" loading="lazy" decoding="async" class="size-full object-cover">
                                     </template>
                                     <template x-if="!item.image">
                                         <span x-text="item.label.charAt(0).toUpperCase()"></span>
@@ -330,7 +337,12 @@
                                 </span>
                             </template>
 
-                            <span class="truncate" x-text="item.label"></span>
+                            {{-- `description` es una segunda línea bajo el
+                                 rótulo, como en el combobox (DUI-79). --}}
+                            <span class="min-w-0">
+                                <span class="block truncate" x-text="item.label"></span>
+                                <span x-show="item.description" class="block truncate text-xs font-normal text-content-muted" x-text="item.description"></span>
+                            </span>
                         </button>
                     </li>
                 </template>
@@ -375,6 +387,29 @@
                     <span x-show="!loading && !waiting && !search.trim()">{{ $emptyText ?? __('zygma-ui::select.empty') }}</span>
                 </li>
             </ul>
+
+            {{-- La acción del pie (DUI-71): fuera del listbox, así que no es
+                 una opción, no se marca, no entra en el modelo y la búsqueda
+                 no la esconde. Se ve con resultados, sin ellos y con una
+                 búsqueda que no encontró nada. Va dentro del panel, y con él
+                 dentro del `x-data`: lee `search`, y sus `wire:` llegan al
+                 componente aunque el panel viva en el `body`. Pulsar un botón
+                 o un enlace suyo cierra el panel, como elegir una opción; el
+                 clic de la aplicación corre antes, con `search` todavía
+                 puesto. --}}
+            @isset($action)
+                <div
+                    x-ref="accion"
+                    class="zygma-select-accion border-t border-line p-1"
+                    @click="$event.target.closest('a, button') && close()"
+                    @keydown.tab="fromAction($event)"
+                >
+                    {{-- El `x-data` va dentro y no en el pie: un `x-ref` en
+                         un elemento con `x-data` se registra en él mismo, y
+                         el select dejaría de encontrar su pie. --}}
+                    <div x-data="actionScope()">{{ $action }}</div>
+                </div>
+            @endisset
         </div>
         </template>
 
@@ -407,11 +442,5 @@
 
     {{-- El error. Sin esto el campo se validaba y quien lo usaba no se
          enteraba de por qué no guardaba. --}}
-    @error($campoDelModelo)
-        <p class="mt-1.5 text-xs text-danger">{{ $message }}</p>
-    @enderror
-
-    @if ($hint)
-        <p class="mt-1.5 text-xs text-content-muted">{{ $hint }}</p>
-    @endif
+    @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
 </div>

@@ -8,10 +8,10 @@
    pintan nada más. Es lo que hace cualquier visor de grafos, y por la misma
    razón. */
 .zygma-lienzo {
-    background-color: var(--ui-canvas);
+    background-color: var(--ui-canvas, #e4e2e1);
     background-image: radial-gradient(
         circle,
-        var(--ui-dot-grid) 1px,
+        var(--ui-dot-grid, rgba(0, 0, 0, 0.11)) 1px,
         transparent 1px
     );
     background-size: 20px 20px;
@@ -34,7 +34,7 @@
        una rama es entonces redefinir la variable, y no conmutar clases de
        Tailwind desde JavaScript —que además no las generaría, porque el
        compilador lee el código fuente y no lo que el navegador construye. */
-    stroke: var(--zygma-trazo, var(--ui-line-strong));
+    stroke: var(--zygma-trazo, var(--ui-line-strong, #a6a4a2));
     transition:
         stroke 0.25s ease,
         opacity 0.25s ease;
@@ -71,12 +71,12 @@
    de base. El resplandor es un `drop-shadow` del mismo color. */
 .zygma-haz {
     fill: none;
-    stroke: var(--zygma-trazo, var(--ui-info));
+    stroke: var(--zygma-trazo, var(--ui-info, #2563eb));
     stroke-width: 3;
     stroke-linecap: round;
     stroke-dasharray: 18 100;
     stroke-dashoffset: 118;
-    filter: drop-shadow(0 0 3px var(--zygma-trazo, var(--ui-info)));
+    filter: drop-shadow(0 0 3px var(--zygma-trazo, var(--ui-info, #2563eb)));
     animation: zygma-haz-recorre 1.6s linear infinite;
 }
 
@@ -108,15 +108,15 @@
    esperaban cambian de borde. Va después de `.zygma-elegido` para que, con una
    rama elegida, la aprobación gane. */
 .zygma-lienzo .zygma-encendido {
-    --zygma-trazo: var(--ui-success);
+    --zygma-trazo: var(--ui-success, #15803d);
 }
 
 .zygma-lienzo .zygma-nodo-aprobado {
-    border-color: color-mix(in srgb, var(--ui-success) 45%, transparent);
+    border-color: color-mix(in srgb, var(--ui-success, #15803d) 45%, transparent);
 }
 
 .zygma-lienzo .zygma-nodo-corriendo {
-    border-color: color-mix(in srgb, var(--ui-info) 50%, transparent);
+    border-color: color-mix(in srgb, var(--ui-info, #2563eb) 50%, transparent);
 }
 
 .zygma-apagado {
@@ -152,7 +152,7 @@
     background: conic-gradient(
         from var(--zygma-giro),
         transparent 0turn,
-        var(--ui-info) 0.1turn,
+        var(--ui-info, #2563eb) 0.1turn,
         transparent 0.22turn
     );
     mask:

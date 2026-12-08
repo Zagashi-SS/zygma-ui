@@ -30,24 +30,36 @@
 
 .zygma-panel-glow {
     --zygma-panel-r: var(--ui-relief, 0);
-    --zygma-panel-tinta: var(--ui-primary-500, #6b7280);
+    --zygma-panel-tinta: var(--ui-primary-500, #c44000);
 
-    --zygma-panel-m1: color-mix(
-        in oklab,
-        oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.07) h) calc(var(--zygma-panel-r) * 100%),
-        oklch(from var(--zygma-panel-tinta) l c h / 0.3)
-    );
-    --zygma-panel-m2: color-mix(
-        in oklab,
-        oklch(from var(--zygma-panel-tinta) 0.93 min(c, 0.06) calc(h + 35)) calc(var(--zygma-panel-r) * 100%),
-        oklch(from var(--zygma-panel-tinta) l c calc(h + 35) / 0.2)
-    );
-    --zygma-panel-m3: color-mix(
-        in oklab,
-        oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.06) calc(h - 35)) calc(var(--zygma-panel-r) * 100%),
-        oklch(from var(--zygma-panel-tinta) l c calc(h - 35) / 0.22)
-    );
-    --zygma-panel-filo: oklch(from var(--zygma-panel-tinta) 0.8 min(c, 0.12) calc(h + 20));
+    /* Respaldo sin color relativo, que aún no es Baseline amplio: la tinta
+       mezclada con transparencia. Sin él, el `background` era inválido al
+       computarse y el panel quedaba transparente (DUI-67). */
+    --zygma-panel-m1: color-mix(in oklab, var(--zygma-panel-tinta) 30%, transparent);
+    --zygma-panel-m2: color-mix(in oklab, var(--zygma-panel-tinta) 20%, transparent);
+    --zygma-panel-m3: color-mix(in oklab, var(--zygma-panel-tinta) 22%, transparent);
+    --zygma-panel-filo: var(--zygma-panel-tinta);
+}
+
+@supports (color: oklch(from red l c h)) {
+    .zygma-panel-glow {
+        --zygma-panel-m1: color-mix(
+            in oklab,
+            oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.07) h) calc(var(--zygma-panel-r) * 100%),
+            oklch(from var(--zygma-panel-tinta) l c h / 0.3)
+        );
+        --zygma-panel-m2: color-mix(
+            in oklab,
+            oklch(from var(--zygma-panel-tinta) 0.93 min(c, 0.06) calc(h + 35)) calc(var(--zygma-panel-r) * 100%),
+            oklch(from var(--zygma-panel-tinta) l c calc(h + 35) / 0.2)
+        );
+        --zygma-panel-m3: color-mix(
+            in oklab,
+            oklch(from var(--zygma-panel-tinta) 0.9 min(c, 0.06) calc(h - 35)) calc(var(--zygma-panel-r) * 100%),
+            oklch(from var(--zygma-panel-tinta) l c calc(h - 35) / 0.22)
+        );
+        --zygma-panel-filo: oklch(from var(--zygma-panel-tinta) 0.8 min(c, 0.12) calc(h + 20));
+    }
 }
 
 /* Cada luz muere dentro de su propia elipse, con los topes del reflejo del

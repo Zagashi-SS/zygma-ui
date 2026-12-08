@@ -62,4 +62,16 @@ class ExplodedTest extends TestCase
 
         $this->assertSame(1, substr_count($html, '@keyframes zygma-ex-turn'));
     }
+
+    /**
+     * Con movimiento reducido queda el mismo cuadro que con `:loop="false"`,
+     * también la opacidad de las copias de arriba.
+     */
+    public function test_con_movimiento_reducido_queda_el_cuadro_de_la_quieta(): void
+    {
+        $css = (string) file_get_contents(__DIR__.'/../../resources/css/zygma-exploded.css');
+        $reducido = substr($css, (int) strpos($css, '@media (prefers-reduced-motion: reduce)'));
+
+        $this->assertMatchesRegularExpression('/\.zygma-ex \.zygma-ex-layer:not\(:first-child\) \.zygma-ex-copy \{\s*opacity: 0\.86;/', $reducido);
+    }
 }

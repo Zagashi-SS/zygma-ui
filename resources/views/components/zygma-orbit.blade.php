@@ -49,9 +49,9 @@
     en la mitad lejana del anillo y por delante en la cercana. Para el pase o
     el logo al centro y las instituciones alrededor.
 --}}
-@once('zygma-ui.orbit-styles')
+@assets
     <style>{!! app('zygma-ui.orbit-styles') !!}</style>
-@endonce
+@endassets
 
 <div {{ $attributes->class(['@container w-full']) }}>
     <div

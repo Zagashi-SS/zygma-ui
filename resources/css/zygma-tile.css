@@ -29,6 +29,39 @@
     }
 }
 
+/* Los ángulos y los tramos que se animan se registran fuera de la capa:
+ * `@property` no es una regla de estilo. Quien los lee trae su valor de
+ * partida, por si el navegador no los registra. */
+@property --zygma-tile-giro {
+    syntax: "<angle>";
+    inherits: false;
+    initial-value: 0deg;
+}
+
+@property --zygma-tile-g1 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 108%;
+}
+
+@property --zygma-tile-e1 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 24%;
+}
+
+@property --zygma-tile-g2 {
+    syntax: "<percentage>";
+    inherits: false;
+    initial-value: 105%;
+}
+
+/* Todo lo demás, en `components` (DUI-67): sin capa ganaba a las utilidades
+ * del consumidor, y `class="hidden"` o `absolute` no surtían efecto. Las
+ * utilidades del propio azulejo (`size-*`, `rounded-*`) no chocan con nada
+ * de aquí. Sin sangrar, para no reescribir la hoja entera. */
+@layer components {
+
 .zygma-tile {
     /* De dónde sale la luz. Desde la esquina superior izquierda por defecto:
        es como entra la luz en una lista, y lo mismo que hace el toggle-card de
@@ -226,22 +259,16 @@
    Un punto de luz que recorre el borde. El borde está entero, con el mismo
    45 % de siempre, y encima sólo corre la cabeza con una cola corta: lo único
    que destaca es el cometa. Es un cónico que gira bajo el tinte y el panel,
-   recortados a `padding-box`; el ángulo se registra con @property para que
-   se pueda animar. 2px y no 1.5: Chrome redondea el grosor hacia abajo y a
-   1px la cabeza casi no se ve. */
-@property --zygma-tile-giro {
-    syntax: "<angle>";
-    inherits: false;
-    initial-value: 0deg;
-}
-
+   recortados a `padding-box`; el ángulo se registra con @property —arriba,
+   fuera de la capa— para que se pueda animar. 2px y no 1.5: Chrome redondea
+   el grosor hacia abajo y a 1px la cabeza casi no se ve. */
 .zygma-tile-comet {
     border: 2px solid transparent;
     background:
         var(--zygma-tile-capa) padding-box,
         linear-gradient(var(--ui-panel, #fff), var(--ui-panel, #fff)) padding-box,
         conic-gradient(
-            from var(--zygma-tile-giro),
+            from var(--zygma-tile-giro, 0deg),
             color-mix(in srgb, currentColor 45%, transparent) 0deg 260deg,
             currentColor 350deg,
             color-mix(in srgb, currentColor 45%, transparent) 360deg
@@ -264,29 +291,11 @@
    La cera sube de 26 a 40 % en oscuro: mezclada con un panel oscuro, al 26 %
    queda apagada y se lee como una mancha. El canto del relieve se queda, así
    que en claro también sale hacia fuera. */
-@property --zygma-tile-g1 {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 108%;
-}
-
-@property --zygma-tile-e1 {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 24%;
-}
-
-@property --zygma-tile-g2 {
-    syntax: "<percentage>";
-    inherits: false;
-    initial-value: 105%;
-}
-
 .zygma-tile-lava {
     --zygma-tile-cera: color-mix(in srgb, currentColor calc(40% - 14% * var(--zygma-tile-r)), transparent);
     background:
-        radial-gradient(38% var(--zygma-tile-e1) at 38% var(--zygma-tile-g1), var(--zygma-tile-cera) 30%, transparent 78%),
-        radial-gradient(30% 28% at 66% var(--zygma-tile-g2), var(--zygma-tile-cera) 30%, transparent 78%),
+        radial-gradient(38% var(--zygma-tile-e1, 24%) at 38% var(--zygma-tile-g1, 108%), var(--zygma-tile-cera) 30%, transparent 78%),
+        radial-gradient(30% 28% at 66% var(--zygma-tile-g2, 105%), var(--zygma-tile-cera) 30%, transparent 78%),
         radial-gradient(80% 28% at 50% 104%, var(--zygma-tile-cera) 35%, transparent 80%),
         color-mix(in srgb, currentColor 7%, var(--ui-panel, #fff));
     animation:
@@ -346,4 +355,5 @@
     .zygma-tile-lava {
         animation: none;
     }
+}
 }

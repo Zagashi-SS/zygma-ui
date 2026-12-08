@@ -46,9 +46,9 @@
 
     El canvas dice en `data-onda` si está `animando`, `quieto` o `sin-forma`.
 --}}
-@once
+@assets
     <script>{!! app('zygma-ui.reveal') !!}</script>
-@endonce
+@endassets
 
 <canvas
     {{ $attributes->merge(['class' => 'pointer-events-none absolute inset-0 h-full w-full']) }}

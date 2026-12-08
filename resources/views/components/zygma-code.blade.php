@@ -21,9 +21,9 @@
     $language = Highlighter::language($lang);
 @endphp
 
-@once
+@assets
 <style>{!! app('zygma-ui.code-styles') !!}</style>
-@endonce
+@endassets
 
 <figure {{ $attributes->class('zygma-code') }} x-data="{ copied: false }" data-lang="{{ $language }}">
     <figcaption class="zygma-code-head">

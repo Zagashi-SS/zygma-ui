@@ -30,9 +30,9 @@
     metal y del cromo, y cinco contextos WebGL por tarjeta agotan el
     navegador. Solo la primera se anuncia: las demás repiten la misma pieza.
 --}}
-@once('zygma-ui.exploded-styles')
+@assets
     <style>{!! app('zygma-ui.exploded-styles') !!}</style>
-@endonce
+@endassets
 
 <div {{ $attributes->class(['@container w-full']) }}>
     <div

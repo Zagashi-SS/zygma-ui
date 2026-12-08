@@ -25,6 +25,7 @@
         searchable = false,
         searchUsing = null,
         chosenLabel = ":count",
+        groupInLabel = true,
       }) => ({
         open: false,
         search: "",
@@ -129,7 +130,7 @@
         labelOf(value) {
           const option = this.optionOf(value);
           if (!option) return value;
-          return option.group ? `${option.group} › ${option.label}` : option.label;
+          return option.group && groupInLabel ? `${option.group} › ${option.label}` : option.label;
         },
 
         /** «3 elegidos» — con chips debajo, el campo no repite la lista. */
@@ -159,7 +160,7 @@
           const labels = this.chosen
             .map((v) => this.optionOf(v))
             .filter(Boolean)
-            .map((o) => (o.group ? `${o.group} › ${o.label}` : o.label));
+            .map((o) => (o.group && groupInLabel ? `${o.group} › ${o.label}` : o.label));
 
           if (!labels.length) return "";
           return labels.length === 1 ? labels[0] : labels.join(", ");
@@ -170,15 +171,20 @@
           // casó por algo que no se ve, como el correo de una persona.
           if (searchUsing) return this.results;
 
-          const q = this.search.trim().toLowerCase();
+          // Sin acentos ni mayúsculas de los dos lados: quien escribe «peru»
+          // busca Perú, y en un celular el acento cuesta un toque largo.
+          const plano = (texto) => String(texto ?? "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+          const q = plano(this.search.trim());
           if (!q) return this.options;
 
           // Un grupo que casa trae a sus hijos: quien escribe «personal»
           // quiere el dominio entero, no las filas que repiten la palabra.
+          // La descripción también se busca, porque se ve en la lista.
           return this.options.filter(
             (o) =>
-              o.label.toLowerCase().includes(q) ||
-              (o.group ?? "").toLowerCase().includes(q),
+              plano(o.label).includes(q) ||
+              plano(o.description).includes(q) ||
+              plano(o.group).includes(q),
           );
         },
 
@@ -222,6 +228,61 @@
           this.close();
         },
 
+        /**
+         * Tab desde el campo, con la lista abierta, lleva a la acción del pie
+         * (DUI-71). El panel vive al final del `body` y el orden del
+         * documento no lo alcanza desde el campo. Con buscador no hace falta:
+         * el foco ya está en el panel, y Tab llega solo.
+         */
+        toAction(event) {
+          const target =
+            this.open && !event.shiftKey && this.actionTargets()[0];
+          if (!target) return;
+          event.preventDefault();
+          target.focus();
+        },
+
+        /**
+         * Desde la acción, Tab vuelve al campo y cierra: después del panel no
+         * hay nada que enfocar. Mayús+Tab vuelve al buscador por el orden del
+         * documento, o al campo si no hay buscador.
+         */
+        fromAction(event) {
+          const targets = this.actionTargets();
+          const edge = event.shiftKey ? targets[0] : targets.at(-1);
+          if (event.target !== edge || (event.shiftKey && this.searchable)) {
+            return;
+          }
+          event.preventDefault();
+          if (event.shiftKey) this.$refs.disparador.focus();
+          else this.close();
+        },
+
+        /**
+         * El alcance propio del pie, con `search`. Livewire resuelve las
+         * variables de un `wire:click` subiendo por el DOM y mirando solo el
+         * alcance propio de cada elemento; el panel vive en el `body`, así que
+         * desde el pie no encontraba las del select y mandaba `$wire.search`,
+         * que llega como `null`. `select` es el alcance de quien lo pide, el
+         * del panel, que ya ve el del select sin pasar por este getter.
+         */
+        actionScope() {
+          const select = this;
+          return {
+            get search() {
+              return select.search;
+            },
+          };
+        },
+
+        actionTargets() {
+          return [
+            ...(this.$refs.accion?.querySelectorAll(
+              'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+            ) ?? []),
+          ];
+        },
+
         move(delta) {
           if (!this.visible.length) return;
           this.active =
@@ -246,8 +307,15 @@
             : [...this.chosen, item.value];
         },
 
+        // Limpiar devuelve el MISMO vacío con el que llegó el valor, como el
+        // pliegue: a `public string $estado = ''` Livewire no le puede asignar
+        // `null`, y la petición muere con un error que no habla del tipo.
         clear() {
-          this.model = this.multiple ? [] : null;
+          this.model = this.multiple
+            ? []
+            : typeof this.model === "string"
+              ? ""
+              : null;
           this.close();
         },
       }),

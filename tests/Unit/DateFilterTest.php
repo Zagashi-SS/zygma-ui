@@ -36,7 +36,7 @@ class DateFilterTest extends TestCase
         $html = Blade::render('<x-zygma-date-filter />');
 
         $this->assertStringContainsString('Fecha', $html);
-        $this->assertStringContainsString(e(json_encode('es el', JSON_UNESCAPED_UNICODE)), $html);
+        $this->assertStringContainsString(json_encode('es el', JSON_UNESCAPED_UNICODE), $html);
         $this->assertStringContainsString('Quitar el filtro de fecha', $html);
         $this->assertStringNotContainsString('zygma-ui::date-filter', $html, 'una clave de traducción sin resolver');
     }
@@ -75,8 +75,8 @@ class DateFilterTest extends TestCase
         $fijo = Blade::render('<x-zygma-date-filter today="2026-08-18" />');
         $porDefecto = Blade::render('<x-zygma-date-filter />');
 
-        $this->assertStringContainsString(e('"today":"2026-08-18"'), $fijo);
-        $this->assertStringContainsString(e('"today":"'.now()->toDateString().'"'), $porDefecto);
+        $this->assertStringContainsString('"today":"2026-08-18"', $fijo);
+        $this->assertStringContainsString('"today":"'.now()->toDateString().'"', $porDefecto);
     }
 
     public function test_el_rotulo_se_puede_cambiar(): void

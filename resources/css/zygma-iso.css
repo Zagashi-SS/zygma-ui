@@ -17,34 +17,34 @@
  */
 
 .zygma-iso {
-  --zygma-iso-acento: var(--ui-primary-500);
+  --zygma-iso-acento: var(--ui-primary-500, #c44000);
   --zygma-iso-luz: calc(var(--ui-relief, 0) * 100%);
   --zygma-iso-k: calc(1 + 0.45 * var(--ui-relief, 0));
   --zygma-iso-tinta: color-mix(
     in oklab,
-    var(--ui-content-muted) var(--zygma-iso-luz),
-    var(--ui-content-subtle)
+    var(--ui-content-muted, #4b4a48) var(--zygma-iso-luz),
+    var(--ui-content-subtle, #666462)
   );
   --zygma-iso-arista: color-mix(
     in oklab,
-    var(--ui-content-subtle) 60%,
-    var(--ui-panel)
+    var(--ui-content-subtle, #666462) 60%,
+    var(--ui-panel, #fff)
   );
   --zygma-iso-sombra: color-mix(
     in oklab,
-    var(--ui-content) var(--zygma-iso-luz),
-    var(--ui-canvas)
+    var(--ui-content, #1c1b1a) var(--zygma-iso-luz),
+    var(--ui-canvas, #e4e2e1)
   );
   --zygma-iso-hoja: color-mix(
     in oklab,
-    color-mix(in oklab, var(--ui-panel-alt) 45%, var(--ui-panel))
+    color-mix(in oklab, var(--ui-panel-alt, #e6e4e1) 45%, var(--ui-panel, #fff))
       var(--zygma-iso-luz),
-    color-mix(in oklab, var(--ui-content-subtle) 12%, var(--ui-panel))
+    color-mix(in oklab, var(--ui-content-subtle, #666462) 12%, var(--ui-panel, #fff))
   );
   --zygma-iso-ficha: color-mix(
     in oklab,
-    var(--ui-panel) var(--zygma-iso-luz),
-    color-mix(in oklab, var(--ui-content-subtle) 22%, var(--ui-panel))
+    var(--ui-panel, #fff) var(--zygma-iso-luz),
+    color-mix(in oklab, var(--ui-content-subtle, #666462) 22%, var(--ui-panel, #fff))
   );
 }
 
@@ -57,9 +57,9 @@
   isolation: isolate;
   background-color: color-mix(
     in oklab,
-    color-mix(in oklab, var(--ui-primary-500) 3%, var(--ui-panel-alt))
+    color-mix(in oklab, var(--ui-primary-500, #c44000) 3%, var(--ui-panel-alt, #e6e4e1))
       var(--zygma-iso-luz),
-    color-mix(in oklab, var(--ui-content-subtle) 8%, var(--ui-panel))
+    color-mix(in oklab, var(--ui-content-subtle, #666462) 8%, var(--ui-panel, #fff))
   );
 }
 .zygma-iso-suelo::before {
@@ -72,12 +72,12 @@
   background-image:
     repeating-linear-gradient(
       30deg,
-      var(--ui-line-strong) 0 1px,
+      var(--ui-line-strong, #a6a4a2) 0 1px,
       transparent 1px 18px
     ),
     repeating-linear-gradient(
       150deg,
-      var(--ui-line-strong) 0 1px,
+      var(--ui-line-strong, #a6a4a2) 0 1px,
       transparent 1px 18px
     );
   opacity: 0.3;
@@ -107,7 +107,7 @@
   --b: var(--zygma-iso-ficha);
 }
 .zygma-iso-acento {
-  --b: color-mix(in oklab, var(--zygma-iso-acento) 70%, var(--ui-panel));
+  --b: color-mix(in oklab, var(--zygma-iso-acento) 70%, var(--ui-panel, #fff));
 }
 .zygma-iso-t {
   fill: var(--b);

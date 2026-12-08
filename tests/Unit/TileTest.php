@@ -193,4 +193,30 @@ class TileTest extends TestCase
         $this->assertStringNotContainsString('--zygma-tile-x', $this->marcado('<x-zygma-tile />'));
         $this->assertStringNotContainsString('zygma-tile-round', $this->marcado('<x-zygma-tile />'));
     }
+
+    /**
+     * Sin `tone` ni `effect` no hay clase de color ni de movimiento, y no
+     * deben ir como clave de un arreglo: PHP 8.5 depreca la clave null, y en
+     * un flujo con 36 nodos sin tipo salía 72 veces (DUI-73).
+     */
+    public function test_sin_tono_ni_efecto_no_avisa_de_deprecacion(): void
+    {
+        set_error_handler(function (int $nivel, string $mensaje): never {
+            throw new \ErrorException($mensaje, 0, $nivel);
+        }, E_DEPRECATED | E_USER_DEPRECATED);
+
+        // El dato sin tono y el avatar sin fondo usaban el mismo patrón.
+        try {
+            $html = Blade::render('<x-zygma-tile>x</x-zygma-tile>');
+            Blade::render('<x-zygma-stat label="Saldo" value="1,250.00" />');
+            Blade::render('<x-zygma-avatar name="Ana Torres" />');
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertStringContainsString('zygma-tile', $html);
+        $conTodo = Blade::render('<x-zygma-tile tone="success" effect="beam">x</x-zygma-tile>');
+        $this->assertMatchesRegularExpression('/class="[^"]*\btext-success\b/', $conTodo);
+        $this->assertMatchesRegularExpression('/class="[^"]*zygma-tile-beam/', $conTodo);
+    }
 }

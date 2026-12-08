@@ -26,12 +26,12 @@ Cada componente abre con su bloque `@props`. Esa es la lista autoritativa, no
 se queda vieja y se lee en diez segundos:
 
 ```
-vendor/zygma/zygma-ui/resources/views/components/zygma-select.blade.php
-vendor/zygma/zygma-ui/resources/views/components/zygma-fold.blade.php
-vendor/zygma/zygma-ui/resources/views/components/zygma-matrix.blade.php
-vendor/zygma/zygma-ui/resources/views/components/zygma-card.blade.php
-vendor/zygma/zygma-ui/resources/views/components/zygma-pass.blade.php
-vendor/zygma/zygma-ui/resources/views/components/zygma-scene.blade.php
+vendor/zygma/ui/resources/views/components/zygma-select.blade.php
+vendor/zygma/ui/resources/views/components/zygma-fold.blade.php
+vendor/zygma/ui/resources/views/components/zygma-matrix.blade.php
+vendor/zygma/ui/resources/views/components/zygma-card.blade.php
+vendor/zygma/ui/resources/views/components/zygma-pass.blade.php
+vendor/zygma/ui/resources/views/components/zygma-scene.blade.php
 ```
 
 Lo que sigue es lo que ese bloque **no** dice.
@@ -39,7 +39,7 @@ Lo que sigue es lo que ese bloque **no** dice.
 ## Instalación en un proyecto nuevo
 
 Tres pasos. El proveedor se registra solo y no hay nada que importar en Vite
-—cada componente inyecta su CSS y su JS con `@once`—, pero los tres de abajo
+—cada componente manda su CSS y su JS con `@assets`, que Livewire sube al `<head>`—, pero los tres de abajo
 sí hacen falta, y los dos últimos fallan de una forma que no se parece a su
 causa.
 
@@ -68,7 +68,7 @@ en ninguna versión.
 **3 · El escaneo de Tailwind**, en `resources/css/app.css`:
 
 ```css
-@source '../../vendor/zygma/zygma-ui/resources/views/**/*.blade.php';
+@source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
 ```
 
 `vendor/` está en `.gitignore`, así que la detección automática no llega y sin
@@ -76,6 +76,10 @@ esta línea los componentes salen sin estilo. Para comprobar que surte efecto,
 **compara el tamaño del CSS compilado, no busques una clase concreta**: la
 aplicación usa muchas de las mismas utilidades y aparecen con línea o sin
 ella.
+
+Y al subir de versión el paquete, **recompila el CSS de la aplicación**
+(`bun run build`): las clases de un componente nuevo no existen en el CSS que
+ya estaba compilado, y el componente sale sin estilo aunque el `@source` esté.
 
 ## El contrato con el tema
 
@@ -98,6 +102,7 @@ El paquete no trae paleta. Consume lo que la aplicación define, por dos vías.
 | `--ui-relief` | `1` en un tema claro, `0` en uno oscuro. Decide el relieve del distintivo y la mezcla de la luz de un panel: en claro un tinte OSCURECE lo que toca y en oscuro lo ACLARA, y el paquete no sabe en qué tema está. Sin él vale `0`, que es el comportamiento de antes |
 | `--ui-btn-sheen` `--ui-btn-sheen-hover` | El relieve del canto superior de un botón. Es luz, no marca: lo comparten las dos variantes y su valor cambia con el tema, porque sobre un lienzo oscuro hace falta más para que se lea |
 | `--ui-btn-primary-from` `--ui-btn-primary-to` | La rampa del primario en reposo |
+| `--ui-content-invert` | El texto sobre un relleno del primario: el de un afijo encendido al enfocar su campo |
 | `--ui-btn-primary-hover-from` `--ui-btn-primary-hover-to` | La misma al pasar el puntero |
 | `--ui-btn-primary-press-from` `--ui-btn-primary-press-to` | Y al pulsar |
 | `--ui-btn-primary-shade` `--ui-btn-primary-glow` | Su sombra proyectada y su halo. Sólidos: el porcentaje lo pone la hoja del componente, que es forma y no tema |
@@ -105,6 +110,9 @@ El paquete no trae paleta. Consume lo que la aplicación define, por dos vías.
 | `--ui-btn-danger-hover-from` `--ui-btn-danger-hover-to` | La misma al pasar el puntero |
 | `--ui-btn-danger-press-from` `--ui-btn-danger-press-to` | Y al pulsar |
 | `--ui-btn-danger-shade` `--ui-btn-danger-glow` | Su sombra proyectada y su halo. Sólidos: el porcentaje lo pone la hoja del componente, que es forma y no tema |
+| `--ui-btn-success-from` `--ui-btn-success-to` `--ui-btn-success-hover-from` `--ui-btn-success-hover-to` `--ui-btn-success-press-from` `--ui-btn-success-press-to` `--ui-btn-success-shade` `--ui-btn-success-glow` | Lo mismo para `variant="success"`, la acción que acepta o confirma (DUI-83). Sin ellos queda la rampa del tema claro |
+| `--ui-btn-info-from` `--ui-btn-info-to` `--ui-btn-info-hover-from` `--ui-btn-info-hover-to` `--ui-btn-info-press-from` `--ui-btn-info-press-to` `--ui-btn-info-shade` `--ui-btn-info-glow` | Lo mismo para `variant="info"`, la acción que informa o reenvía (DUI-83). Sin ellos queda la rampa del tema claro |
+| `--ui-btn-warning-from` `--ui-btn-warning-to` `--ui-btn-warning-hover-from` `--ui-btn-warning-hover-to` `--ui-btn-warning-press-from` `--ui-btn-warning-press-to` `--ui-btn-warning-shade` `--ui-btn-warning-glow` | Lo mismo para `variant="warning"`, la acción que atiende algo pendiente (DUI-83). Sin ellos queda la rampa del tema claro |
 | `--ui-canvas` | Fondo del lienzo de un flujo |
 | `--ui-dot-grid` | Los puntos de su rejilla, que dan escala al arrastre |
 | `--ui-line-strong` | El trazo de una arista en reposo |
@@ -203,7 +211,7 @@ De ahí salen las dos reglas:
 - **Rampas y reflejos**, que van dentro de `linear-gradient` o
   `radial-gradient`, llevan el alfa dentro del token.
 
-El CSS que el paquete inyecta con `@@once` no pasa por ningún bundler, así que
+El CSS que el paquete inyecta con `@assets` no pasa por ningún bundler, así que
 ahí `color-mix` es seguro en cualquier sitio. Pero esa inmunidad **se pierde
 si alguien publica la hoja** con `vendor:publish --tag=zygma-ui-css` y la
 importa en su `app.css`: entonces sí entra en Lightning CSS. La vía inline no
@@ -353,7 +361,7 @@ es el defecto:
 
 ### La forma del catálogo
 
-`options` acepta cuatro formas. La lista plana:
+`options` acepta cinco formas. La lista plana:
 
 ```php
 [
@@ -389,6 +397,14 @@ del usuario. En el campo cerrado baja con `size`; en la lista mide `size-4`:
 
 ```php
 ['value' => 'pareja', 'label' => 'Pareja', 'icon' => svg('lucide-heart', 'size-4')->toHtml()],
+```
+
+Con descripción — `description` es una segunda línea bajo el rótulo, en texto
+pequeño, como en el combobox (DUI-79). Va con `x-text`, así que puede salir de
+la base sin escaparla antes, y la búsqueda local también la lee:
+
+```php
+['value' => 'tasa', 'label' => 'Tasa', 'description' => 'Interés anual que cobra el producto'],
 ```
 
 ### El enlace y el error
@@ -450,6 +466,41 @@ la marca, corchetes y «Sin resultados para» con lo que se buscó debajo; con
 término vacío. Las esquinas son `.zygma-empty-visor` y
 `.zygma-empty-esquina-{tl,tr,bl,br}`, de la hoja de `x-zygma-empty`.
 
+### Crear lo que no está: el slot `action`
+
+Una acción fija al pie del panel, separada por una línea, para crear lo que la
+lista no tiene sin salir del formulario (DUI-71). No es una opción: va fuera
+del `listbox`, no se marca, no entra en el `wire:model` y la búsqueda no la
+esconde. Se ve con resultados, sin ellos y con una búsqueda que no encontró
+nada.
+
+```blade
+<x-zygma-select label="Parentesco" :options="$this->parentescos()" wire:model.live="parentesco" searchable>
+    <x-slot:action>
+        <button type="button" wire:click="nuevoParentesco(search)">Agregar un parentesco</button>
+    </x-slot:action>
+</x-zygma-select>
+```
+
+- **`search` es lo que se buscó**, para abrir el alta con el nombre ya
+  escrito. Llega como cadena, vacía si no se escribió nada.
+- **Al pulsar un botón o un enlace del pie, el panel se cierra.** El clic de la
+  aplicación corre antes, con `search` todavía puesto.
+- **Un botón o un enlace sin clases toma la forma de una fila** de la lista.
+  La hoja vive en `@layer components`, así que una utilidad de Tailwind gana.
+- **La búsqueda ignora acentos y mayúsculas**: «peru» encuentra Perú y
+  «mexico», México. Busca en el rótulo, la descripción y el grupo.
+- **Cerrado, lo elegido lleva su grupo delante** («Personal › Comida»): fuera
+  del panel el grupo hace falta. Con `:group-in-label="false"` no lo lleva,
+  para cuando el grupo solo ordena, como Latinoamérica en los países.
+- **Teclado.** Las opciones salen del orden de Tab y se recorren con las
+  flechas: Tab salta del buscador, o del campo sin buscador, a la acción. Tab
+  desde la acción vuelve al campo y cierra; Escape cierra como siempre.
+- **El panel vive en el `body`**, y Livewire resuelve las variables de un
+  `wire:click` subiendo por el DOM: desde ahí no vería las del select. El pie
+  trae su propio alcance con `search` para que el nombre llegue. Otra
+  variable del select no llega: a `wire:click` solo se le pasa `search`.
+
 ### Escape y el foco
 
 Con la lista abierta, Escape la cierra, también desde el buscador. Con la lista
@@ -470,6 +521,17 @@ foco, ni las flechas ni Enter lo abren, y no lleva la equis de limpiar.
 
 Deshabilitar no borra el dato: si al cambiar el banco el producto elegido deja
 de valer, se vacía en el servidor (`updatedBanco()`).
+
+### Sin rótulo: `aria-label`
+
+En la barra de una tabla no cabe el rótulo. El nombre llega con `aria-label` o
+`aria-labelledby`, que van al combobox, lo que el lector de pantalla enfoca.
+Sin ninguno de los tres, el campo se anuncia por su placeholder o por lo
+elegido, y nunca dice qué filtra:
+
+```blade
+<x-zygma-select size="sm" aria-label="Persona" placeholder="Todas las personas" :options="$personas" wire:model.live="persona" />
+```
 
 ## x-zygma-autocomplete
 
@@ -508,7 +570,7 @@ Guarda el `value` de la opción y enseña su `label`, como `x-zygma-select`;
 `options` tiene su misma forma, sueltas o en grupos, y la misma cara a la
 izquierda: `image` (URL), `color` (el cuadrado con la inicial, el de un banco
 sin logo) o `icon` (SVG ya resuelto en PHP, de una lista cerrada: va con
-`x-html`). El filtro busca solo en el label. Es el editor de una
+`x-html`). El filtro busca en el label y en la `description`. Es el editor de una
 columna de catálogo en una celda de captura, donde se llega con Tab y no se
 suelta el teclado.
 
@@ -516,12 +578,22 @@ suelta el teclado.
   elegido y la lista sale entera; solo lo tecleado filtra (sin acentos ni
   mayúsculas). Al salir sin elegir, el campo vuelve a lo elegido.
 - **Teclas.** ↑↓ mueven el resaltado. Enter elige el resaltado y dispara
-  `zygma-cell-enter`, que burbujea, con `detail.value` —el mismo aviso que la
-  fecha de celda—; sale en el siguiente tick, cuando el valor ya llegó al
-  `x-model`, y el Enter nativo no sigue. Tab elige el resaltado solo si se tecleó o se movió con las flechas
-  (llegar y salir no cambia nada) y no se previene.
-  Escape cierra la lista abierta; con la lista cerrada pasa, para que la celda
-  deshaga.
+  `zygma-cell-enter`, que burbujea, con `detail.value`, `detail.ctrlKey` y
+  `detail.metaKey` —el mismo aviso que la fecha y el texto de celda; con Ctrl,
+  la celda guarda y pide fila—; sale en el siguiente tick, cuando el valor ya
+  llegó al `x-model`, y el Enter nativo no sigue. Tab elige el resaltado solo
+  si se tecleó o se movió con las flechas (llegar y salir no cambia nada) y no
+  se previene. Con el texto borrado no hay resaltado, y Enter o Tab vacían el
+  campo con el vacío con que llegó (`''` o `null`): es su única forma de
+  vaciarse. Escape cierra la lista abierta; con la lista cerrada pasa, para que
+  la celda deshaga. A media composición (IME), Enter, Escape y las flechas son
+  del IME. Un clic en la lista, caiga o no en una opción, deja el foco en el
+  campo.
+- **La lista se llama** como el rótulo, o como el `aria-label` del campo, o
+  «Opciones». Lo tecleado que no casa con nada lo anuncia una región viva.
+- **Id, pista y error, como los demás campos** (DUI-61): el id sale del dato
+  (ver «El id de un campo»), el error del `wire:model` y el campo apunta a los
+  dos con `aria-describedby`.
 - **`cell`**: el campo es la celda misma, como en Excel (DUI-36). Llena el
   `<td>` (`absolute inset-0`, `px-4`, el texto a los 16 px de la celda) sin
   borde, radio, sombra ni anillo propios: el recuadro de la activa, el único
@@ -530,7 +602,10 @@ suelta el teclado.
   `x-bind:aria-invalid`, que tiñe el fondo. La lista se ancla al `<td>`, pegada
   a su borde y al menos de su ancho, recta, sin sombra ni brillo.
 - **La primera tecla reemplaza lo elegido**, aunque el texto aún no esté
-  seleccionado: quien teclea justo al llegar no escribe «BBVAn».
+  seleccionado: quien teclea justo al llegar no escribe «BBVAn». Borrar al
+  llegar lo borra entero. Si ya movió el cursor (flechas, Inicio, Fin, un
+  clic), no: «BBVA», Fin y «x» es «BBVAx». La selección de la llegada no pisa
+  lo que ya se tecleó.
 - **`query`** es una expresión de JS, como la de `x-model`: lo primero
   tecleado, que filtra al montarse. La celda le pasa la tecla que la abrió.
 - **`options-from`** es otra expresión de JS, evaluada donde se monta: las
@@ -544,25 +619,56 @@ suelta el teclado.
 ```blade
 <x-zygma-combobox cell x-model="borrador" query="tecleado" options-from="opcionesDeFila" />
 ```
+- **`search-using`** (DUI-64), igual que en el select: un método `#[Renderless]`
+  del componente de Livewire que recibe lo tecleado y devuelve las opciones,
+  con la forma de `options`. Sin `#[Renderless]`, cada búsqueda repinta el
+  componente y el morph puede reemplazar el combobox con la lista abierta.
+  Con él, `options` solo trae lo elegido, para ponerle nombre antes de buscar.
+  Espera 250 ms entre teclas y solo vale la última respuesta; mientras llega,
+  afina en el cliente lo que hay, así que Tab no elige de una lista vieja.
+  **Enter espera la respuesta** antes de elegir: en captura se teclea «bbv» y
+  Enter de corrido. Sin teclear, la lista es lo que el servidor dé para `''`;
+  si no da nada, dice «Escribe para buscar».
+- **`limit`** (100): las filas que se pintan. Lo demás se cuenta debajo
+  («1900 más: escribe para afinar»). La lista solo se pinta abierta.
+- **Opciones `disabled` y `description`.** Una `disabled` se ve apagada, con
+  `aria-disabled`; las flechas la saltan y ni el clic ni Enter la eligen, pero
+  si es la elegida sigue enseñando su nombre. `description` es una segunda
+  línea, como en el autocompletado, y también se busca.
+- **El hueco `empty`** (`<x-slot:empty>`) va fuera de la lista, que solo admite
+  opciones, y se ve cuando lo tecleado no casa con nada, debajo de «No está en
+  la lista». Dentro valen el estado del combobox: `text` es lo tecleado, y
+  `reset()` y `close()`. **Enter, sin resultados, pulsa su primer botón**: así
+  «crear este banco» llega con el teclado. Si el botón crea en el servidor, que
+  el servidor deje elegido lo creado: `model = await $wire.crear(text)` se
+  pierde, porque la respuesta llega con el valor de antes y lo pisa.
+
+```blade
+<x-zygma-combobox :options="$this->categorias()" wire:model="categoria">
+    <x-slot:empty>
+        <button type="button" x-on:click="await $wire.crear(text); reset(); close()">
+            Crear «<span x-text="text"></span>»
+        </button>
+    </x-slot:empty>
+</x-zygma-combobox>
+```
 - La lista sale al `body` y se ancla al campo: la caja con scroll de una
   tabla no la recorta.
 
 ### Dentro de un `<template>`
 
-Su JS y la hoja del panel entran con `@once` en el primer combobox que se
-pinta. Si ese primero va dentro de un `<template>` —el `x-if` del editor de
-una celda—, solo esa plantilla los trae: abrir antes la celda de otra fila
-deja `zygmaCombobox` sin registrar. Adelántalos fuera de la plantilla, con las
-mismas claves, y el componente ya no los repite:
+Con Livewire no hay nada que hacer: la hoja y el JS van en `@assets`, que los
+saca al `<head>` aunque el primer combobox vaya dentro de un `<template>`, como
+el `x-if` del editor de una celda. Sin Livewire, `@assets` se porta como
+`@once`, y la hoja que solo trae una plantilla no aplica. Ahí se adelanta fuera
+de la plantilla con el mismo parcial, que el componente ya no repite:
 
 ```blade
-@once('zygma-ui.select-styles')
-    <style>{!! app('zygma-ui.select-styles') !!}</style>
-@endonce
-@once('zygma-ui.combobox')
-    <script>{!! app('zygma-ui.combobox') !!}</script>
-@endonce
+@include('zygma-ui::parts.hojas.select')
 ```
+
+El `<script>` también, y su guarda (`Alpine.__zygmaCombobox`) evita que se
+registre dos veces.
 
 ## x-zygma-checkbox
 
@@ -608,7 +714,74 @@ pantallas de acceso de la app de origen. Sí o no, o una de varias sobre un arra
 <x-zygma-checkbox cell x-model="borrador" aria-label="Frecuente" />
 ```
 
-- Para encender algo que cambia la pantalla, un interruptor y no esto.
+- Para encender algo que se aplica al pulsar, `x-zygma-switch` y no esto.
+
+## x-zygma-switch
+
+El interruptor de un estado que se aplica al pulsar —activar un contacto,
+pausar una cuenta—, sin formulario que guardar después. Es un
+`<button role="switch">`: el estado lo pone quien lo pinta y el clic va por
+atributo.
+
+```blade
+<x-zygma-switch :checked="$contacto->is_active" on="Activo" off="Fuera de circulación"
+    wire:click="alternar({{ \Illuminate\Support\Js::from($contacto->id) }})" />
+
+<x-zygma-switch :checked="$cuenta->is_active" on="Activa" off="Inactiva"
+    :locked="$cuenta->contact->is_active ? null : 'Primero activa a '.$cuenta->contact->name" />
+
+{{-- En un formulario, con la identidad de la opción --}}
+<x-zygma-switch label="Con intereses" color="amber" wire:model.live="form.has_interest" />
+```
+
+- **Todo el dibujo sale de `aria-checked`**, que es el `checked` del servidor.
+  Los dos rótulos se pintan y CSS enseña el del estado, así que Alpine lo
+  mueve igual con `x-bind:aria-checked`.
+- **Con `wire:model` o `x-model` es el de un formulario** (DUI-84): la opción
+  que enseña o esconde una parte, como «Con intereses» en un diferido. Alpine
+  lleva el estado con `x-modelable` y el clic lo cambia; bloqueado, no. Para
+  el sí o no de una lista de campos sigue siendo `x-zygma-checkbox`.
+- **El nombre no cambia con el estado.** Es `label` o, sin él, `on`: el lector
+  dice «Activo, interruptor, apagado». El rótulo visible es `aria-hidden`.
+- **Encendido es `success`** (D18: el acento de marca es selección, no
+  estado). Mientras Livewire atiende el clic, su `data-loading` lo atenúa.
+- **`color`** (`amber`, `purple` o `cyan`) es la identidad de la opción en su
+  pantalla, cuando la tiene: en un diferido, el ámbar es el interés, el morado
+  el pago compartido y el cyan la compra de un tercero, y así se pintan
+  también su franja y su icono. Pinta el riel con su degradado y, en una
+  celda, el aro y el tinte. Un valor que no existe cae en `success`.
+- **`locked` es el motivo**, no un booleano: lo pone en `data-tooltip` y en
+  `aria-description`, pinta un candado y quita `wire:click`, `x-on:click` y
+  `@click`. Es `aria-disabled` y no `disabled`, para que siga en Tab y el
+  lector llegue al motivo.
+- **`cell`** es el de una celda de hoja, y la celda entera es el interruptor:
+  el `::before` del botón la cubre, así que la celda tiene que estar
+  posicionada —el `<td>` de una hoja ya es `relative`—. Se pinta como el
+  botón de encendido de los listados de la app de origen: un aro de 24 px con el
+  glifo, o el candado y el aro punteado si está bloqueado, y encendida, un
+  tinte `success` al 11 % que muere al 58 %. Con el rótulo `text-xs`,
+  «Fuera de circulación» cabe en los 144 px que deja una columna de 11rem.
+  Es `tabindex="-1"` y sin anillo, porque el foco es de la celda: al pulsarlo
+  el foco va al ancestro con `[tabindex]`. Espacio o Enter sobre el `[data-celda]` activo lo pulsan y no
+  siguen a la tabla, que con Enter abriría un editor. No necesita contrato
+  nuevo del motor: lo escucha el propio interruptor.
+- **`x-zygma-switch.option` es la opción entera de un formulario**, como las
+  de un diferido: título, pista e icono, el interruptor a la derecha y lo que
+  va en el slot debajo, al encenderla. La fila se tiñe de su color con un
+  degradado que se desvanece; el color se dice una vez y lo toman el tinte,
+  el azulejo y el riel. El enlace va a la fila, que abre el slot con `x-show`
+  sin esperar al servidor; lo que lleva sigue en el DOM aunque esté apagada.
+
+  ```blade
+  <x-zygma-switch.option title="Con intereses" hint="Meses con interés + IVA" icon="lucide-percent"
+      color="amber" wire:model.live="form.has_interest">
+      <x-zygma-input label="Interés total" wire:model="form.interest_amount" />
+  </x-zygma-switch.option>
+  ```
+- **En una e2e, ve por el rol, no por el rótulo.** Los dos rótulos están en
+  el DOM y CSS esconde uno, así que `getByText('Inactiva')` o un `hasText`
+  encuentran también los encendidos. Usa `getByRole('switch', { name })` y
+  `aria-checked`, o acota por la fila.
 
 ## x-zygma-color
 
@@ -693,6 +866,13 @@ Un formulario se queda con el tamaño de siempre.
   borde, para que junto al primario no se lea como texto suelto. Sin
   `zygma-dialog.css` importada queda en `bg-panel` con su borde. `ghost` sigue
   siendo para barras y grupos, donde un borde por botón sobra.
+- `success`, `info` y `warning` son el relieve del primario para una acción
+  que significa algo (DUI-83): aceptar o confirmar un pago, pagar o reenviar,
+  atender lo pendiente. Se eligen por lo que significan y no por el color
+  (D18), así que el verde, el cyan, el azul, el ámbar y el amarillo de
+  TallStackUI caen en uno de los tres. `warning` va claro y con tinta oscura
+  en los dos temas: un ámbar con blanco encima se confunde con el naranja del
+  primario. Siguen siendo excepción: el pie de un formulario lleva `primary`.
 - `pill` redondea del todo sin cambiar el alto, con un punto más de relleno; en
   `ghost` lleva filete, porque sin relleno un borde redondo sin línea no se lee
   como botón. Es el botón suelto de una barra delgada (DUI-14).
@@ -764,6 +944,32 @@ public string $dia;   // '2026-10-02'
 - El panel ofrece Hoy y Ayer —solo si caben entre `min` y `max`— y otro día
   con `x-zygma-calendar`. Sale al `body`, como los de abajo.
 
+## x-zygma-date
+
+La fecha de un formulario, **en vez de `<input type="date">`** (DUI-62). Va en
+la caja del campo de texto, con su rótulo, su pista y su error, y se enlaza
+con `wire:model` a **una cadena ISO**, como el calendario:
+
+```blade
+<x-zygma-date wire:model="form.fecha" label="Fecha de compra" required :max="now()->toDateString()" />
+```
+
+- Es `x-zygma-calendar` con `field`: el campo por secciones del calendario
+  —día, mes y año, en el formato elegido— y un botón que abre el mes en un
+  panel que sale al `body`. Valen sus props (`min`, `max`, `today`) y su
+  evento `pick`.
+- Elegir un día cierra el panel y devuelve el foco al botón. Escape lo cierra
+  sin llegar a un diálogo de fuera. Tab lo cierra y sigue desde el botón.
+- **Vaciar las tres secciones deja `''`, no null**: cabe en una propiedad
+  `string`, donde un null sería un 500. Si la fecha no puede faltar, `required`.
+- **El formato no se elige aquí**: sigue al que se eligió en otro calendario,
+  que se guarda en el navegador, o al del idioma.
+- Id, pista y error, como los demás campos (ver «El id de un campo»): el id es
+  del grupo de las secciones, y cada sección apunta al error y a la pista con
+  `aria-describedby`. El rótulo no lleva `for`, porque el grupo no es un
+  campo; un clic en él lleva a la primera sección.
+- Ocupa su fila, salvo que `class` traiga su ancho.
+
 ## x-zygma-calendar
 
 El calendario en línea: el mes en cuadrícula, la semana desde el lunes y ‹ ›
@@ -808,10 +1014,20 @@ public array $rango = [];        // ['2026-10-06', '2026-10-09']
   `$nextTick` desde fuera no los encuentra.
 - Va **sin marco**: suelto en una pantalla, mételo en un `x-zygma-panel` o en
   una card. Mide 16rem de ancho; con `range`, 18rem.
-- Con el foco en un día, las flechas mueven el día y RePág y AvPág, el mes.
+- **El mes es una rejilla ARIA** (DUI-63), con el patrón de calendario de las
+  guías de ARIA: `role="grid"` nombrado por el título del mes, cabeceras con el
+  día entero y una sola parada de Tab. Con el foco en un día, las flechas
+  mueven el día, Inicio y Fin van al lunes y al domingo, RePág y AvPág cambian
+  de mes y, con Mayús, de año; Enter y Espacio eligen. **El día es la celda**
+  (`[data-dia]`, `role="gridcell"`), no un botón: lo elegido se lee en
+  `aria-selected` —con `range`, también los días de en medio—, lo apagado en
+  `aria-disabled` y el tono en la pastilla de dentro. En un test, busca la
+  celda y no `getByRole('button')`.
 - Cada elección sale como evento `pick` con el valor nuevo en `detail`
   (`x-on:pick="..."`). Úsalo para actuar al elegir —cerrar un panel, aplicar—
   en vez de un `$watch` sobre el modelo, que llega una vuelta tarde.
+- `label`, `hint` y `required`, y el error del `wire:model`, como en
+  `x-zygma-date`: el rótulo arriba y el pie abajo. En la celda no van.
 - **`cell`** es el editor de la fecha de una celda de captura (DUI-38), como el
   combobox de celda: el campo es la celda, de borde a borde y sin borde propio,
   y el mes va en un panel teletransportado y anclado al `<td>`, recto, sin
@@ -820,9 +1036,15 @@ public array $rango = [];        // ['2026-10-06', '2026-10-09']
   delante año-mes-día, u «hoy»; mientras se teclea, el mes salta a la fecha
   que se lee y la resalta. **El modelo cambia solo al decidir**: Enter, Tab,
   salir o un clic en un día. Enter dispara `zygma-cell-enter`, que burbujea,
-  un tick después, con la fecha ya en el `x-model`; si lo tecleado no es una
+  un tick después, con la fecha ya en el `x-model` y los modificadores en
+  `detail`; a media composición (IME), no. La primera tecla reemplaza la
+  fecha, como en el combobox, salvo que ya se haya colocado el cursor: el día
+  seleccionado con Mayús+→ se reemplaza solo. Si lo tecleado no es una
   fecha, marca el campo (`data-invalido`) y no sigue, y Tab o salir lo
-  descartan. El clic en un día no lleva aviso: la celda guarda al cambiar el
+  descartan, y Enter avisa además con `zygma-cell-invalid`, que burbujea desde
+  la raíz con `detail.message` («No es una fecha: escríbela como
+  dd/mm/aaaa.»), para que la celda pinte su aviso (DUI-66). El campo vacío
+  enseña el patrón de `placeholder`. El clic en un día no lleva aviso: la celda guarda al cambiar el
   borrador. Escape no se corta: es de la celda. `query`, como en el combobox,
   es la tecla con la que se abrió. Una celda vacía puede llegar como `''`.
 
@@ -1067,7 +1289,7 @@ le pasa.
 ```
 
 - **La hoja se importa desde la app**, no se inyecta:
-  `@import "../../vendor/zygma/zygma-ui/resources/css/zygma-iso.css";`. Van
+  `@import "../../vendor/zygma/ui/resources/css/zygma-iso.css";`. Van
   dentro de desplegables teletransportados y de Livewire, donde un `<style>`
   rompe el árbol de Alpine.
 - **El tamaño lo pone quien la monta.** Las cuatro comparten la misma caja, así
@@ -1097,12 +1319,20 @@ Geometría física ISO/IEC 7810 ID-1, y **escalan con su contenedor**: todo va e
 
 Fijar alto, `font-size` o un ancho al propio componente rompe la proporción.
 
+El texto claro u oscuro sale del `color` si es hex; con `var()`, `oklch()` o un
+nombre va claro, y un fondo claro pide `tone="dark"`. El nombre accesible de la
+tarjeta y del pase lleva todo lo que pintan, también lo que dice el QR; sin
+nada que decir no son una imagen.
+
 `x-zygma-scene` monta el objeto 3D: el anverso en el slot por defecto y el
 reverso en `back`. Los dos slots deben tener la misma proporción — el reverso
 se posa sobre el anverso y toma su tamaño.
 
 Los materiales metal y cromo del pase son shaders WebGL que el componente
-inyecta una vez por página, con respaldo en CSS. Cada estilo trae su
+inyecta una vez por página, con respaldo en CSS. Pintan en un `<canvas
+wire:ignore>` que deja el servidor, no montan en los clones del morph de
+Livewire y sueltan su contexto al desmontarse: Chrome corta en unos 16
+contextos vivos, y un lienzo perdido se retira y deja ver el respaldo. Cada estilo trae su
 material; `material` lo cambia sin cambiar la cara (`style="mirror"
 material="metal"`: la marca al centro sobre el metal de access). En `mirror`, la esquina superior derecha lleva el `id`; sin él, «Miembro
 desde» con `since`, que entonces no se repite al pie. El QR lo genera
@@ -1178,36 +1408,66 @@ comentario abre un bloque que se traga el archivo entero.
 
 ## Dónde va la hoja de un componente
 
-Cada componente trae su CSS. Dónde se pone no es gusto: hay tres sitios y cada
-uno falla de una forma distinta.
+Cada componente manda su CSS con `@assets`, como el JS (DUI-65). Livewire lo
+sube al `<head>` en la primera carga y, en una actualización, lo manda aparte
+y lo añade una vez; no lo quita nunca. Antes iba con `@once`, en la primera
+aparición de la pieza, y fallaba de tres formas que `@assets` borra:
 
-| Dónde | Cuándo | Qué falla si te equivocas |
-| --- | --- | --- |
-| **Dentro del elemento raíz**, con `@once` | El componente es único y estable en la página: una barra de navegación, un diálogo | — |
-| **Fuera del raíz**, con `@once` | Nunca | Dos elementos raíz: un componente Livewire cuya vista sea solo esto revienta con `MultipleRootElementsDetectedException` |
-| **Importada desde el CSS de la aplicación** | El componente es ubicuo: un botón, un campo | — |
+- **El elemento raíz.** Un `<style>` antes del raíz eran dos nodos de primer
+  nivel, y un componente Livewire cuya vista fuera solo esa pieza reventaba con
+  `MultipleRootElementsDetectedException`. En el head no cuenta.
+- **La primera instancia.** La hoja vivía en la primera pieza que se pintaba.
+  Si esa pieza estaba en un componente de Livewire que se repintaba sin ella,
+  la hoja se iba y el resto de la página se quedaba sin estilo: el avatar de
+  la barra de la app de origen pasaba de 36 px a 12. Y al revés: si la primera estaba
+  fuera, el componente cargaba sin la hoja y la traía al repintarse, el árbol
+  cambiaba entre renders y el morph se llevaba el foco.
+- **Dentro de un `<template>`.** Un `<style>` dentro de una plantilla no
+  aplica, y el editor de una celda se quedaba sin hoja.
 
-Las dos trampas, en orden de cuándo muerden:
+Dos reglas al escribir una pieza:
 
-**El elemento raíz.** Un `@once` con `<style>` antes del raíz produce dos
-nodos de primer nivel. Se descubre tarde y lejos —en la aplicación que lo
-consume, no en el paquete—, así que cada componente tiene un test que cuenta
-las raíces con `DOMDocument` y afirma que hay una.
+- **Una hoja que comparten varias piezas va en su parcial**
+  (`parts/hojas/*`). Livewire cuenta cada `@assets` por la vista donde está
+  escrito, y repetido en cada pieza la subiría varias veces.
+- **Lo que va por `@assets` no lleva `\\`, ni una barra con un dígito, ni
+  `$n`.** Livewire lo mete en el head con un `preg_replace` que los toma por
+  referencias. `AssetsEnElHeadTest` lo vigila sobre lo servido, ya sin
+  comentarios. Un JS que los necesite se queda en `@once`.
 
-**La primera instancia.** `@once` mete la hoja en la PRIMERA aparición del
-componente. Si esa instancia concreta desaparece en un repintado de Livewire,
-la hoja se va con ella y el resto de la página se queda sin estilo. Con un
-componente ubicuo —cuarenta botones dentro de tablas y diálogos que se
-repintan— eso pasa; con uno que vive en el layout, no.
+Sin Livewire, el proveedor define `@assets` con la semántica de `@once` y
+esas trampas vuelven. El botón sigue importado desde el CSS de la aplicación.
 
-De ahí la regla: **dentro del raíz cuando el componente es único y estable;
-importada cuando es ubicuo y su primera instancia puede desaparecer.**
+## El JS de un componente va en `@assets`
+
+Un `<script>` que llega en un morph de Livewire no se ejecuta. Con `@once`, un
+componente que no estaba en la carga inicial —un select dentro de un
+`x-zygma-dialog`, que pinta su contenido solo con `@if ($open)`— llega sin su
+JS, y la consola dice `zygmaSelect is not defined`. Las pruebas no lo ven:
+renderizan el HTML, y ahí el `<script>` está.
+
+Por eso el JS va en `@assets`, de Livewire: en la carga inicial lo pone en el
+`<head>`, y en una actualización lo manda en la clave `assets` de la respuesta
+y lo ejecuta antes del morph. zygma-ui no depende de Livewire: sin él, el
+proveedor define `@assets` con la semántica de `@once`.
+
+- **La hoja también**, desde DUI-65: ver «Dónde va la hoja de un componente».
+- **Sin clave.** `@assets` no acepta una, y su identidad sale de la vista y de
+  la posición: dos vistas que inyecten el mismo JS lo cargan dos veces. Por eso
+  cada script de Alpine lleva su guarda (`if (Alpine.__zygmaSelect) return`).
+- **La trama y el revelado no se arreglan con esto.** `zygma-matrix` y
+  `zygma-reveal` no son de Alpine: arrancan con `DOMContentLoaded` y
+  `livewire:navigated`. Uno que llegue en un morph sigue sin arrancar; viven
+  en el fondo de una página, no en un diálogo.
+- **Lo comprueba la aplicación**, no el paquete. Sus pruebas no tienen
+  Livewire, así que la prueba es preguntar al endpoint de actualización, como
+  el navegador, y mirar la clave `assets` de la respuesta.
 
 ## Al escribir tests sobre estos componentes
 
-Los componentes inyectan su CSS y su JS dentro del propio HTML, así que **un
-aserto sobre el documento entero cuenta también lo inyectado**. Ha mordido tres
-veces:
+Los componentes inyectan su CSS dentro del propio HTML, y su JS también
+cuando no hay Livewire, así que **un aserto sobre el documento entero cuenta
+también lo inyectado**. Ha mordido tres veces:
 
 | Lo que parecía | Lo que pasaba |
 | --- | --- |
@@ -1259,7 +1519,7 @@ El paquete se prueba sin base de datos: de un componente se comprueba el HTML
 que renderiza.
 
 ```bash
-cd vendor/zygma/zygma-ui && vendor/bin/phpunit
+cd vendor/zygma/ui && vendor/bin/phpunit
 ```
 
 ## x-zygma-dialog
@@ -1296,8 +1556,55 @@ simétrica la inclina hacia un lado.
 
 `effect` pasa al distintivo: `beam`, `comet` o `lava`, como en `x-zygma-tile`.
 
+**`sweep` da una vuelta de luz del tono por el borde al abrirse**, la misma
+idea que la de `x-zygma-toast` al aparecer, y se apaga sola. Es para el
+diálogo que pide atención antes de algo que no se deshace; quien pide menos
+movimiento no la ve.
+
 Sin `dismiss` no se emite ningún gancho de Livewire: ni Escape, ni clic en el
 telón. Para una decisión que hay que tomar y no esquivar.
+
+## x-zygma-delete
+
+La confirmación de eliminar un registro, sobre `x-zygma-dialog` centrado y con
+su vuelta de luz. Lo que dice lo pone la aplicación: el componente no sabe si
+algo se puede borrar ni qué lo usa.
+
+```blade
+<x-zygma-delete
+    :open="$confirmando"
+    label="producto"
+    outcome="forever"
+    title="Se borra para siempre"
+    :record="$producto->name"
+    :color="$producto->institution->brand_color"
+    :points="['Nadie lo usa.', 'Esta acción no se puede deshacer.']"
+    wire:model="deleteConfirmation"
+    dismiss="cancelDelete"
+    :action="'softDelete(\''.$producto->id.'\')'"
+/>
+```
+
+**El desenlace decide el tono y el icono.** `forever` es rojo con la papelera;
+`trash`, ámbar con el archivo, para lo que se puede restaurar. Sin desenlace,
+rojo y el glifo del tono, con el título «Eliminar producto»: la tabla que
+solo archiva pasa su detalle como viñetas. `tone` e `icon` los reemplazan.
+
+**La forma dice qué entidad es.** `shape="square"`, el valor por defecto, para
+lo que tiene marca, como una institución, un comercio o un producto; `round`
+para una persona. La cápsula sigue al avatar. `image` es el logo o el retrato;
+sin él, la inicial sobre `color`.
+
+**La palabra habilita el botón en el navegador, y el servidor vuelve a
+comparar.** Con `wire:model`, lo tecleado se enlaza con `$wire.entangle` sin
+peticiones por tecla y viaja con el clic de confirmar. El botón nace
+`disabled`, así que sin Alpine nadie confirma. La palabra por defecto es la del
+idioma (`ELIMINAR`, `DELETE`); `word` la fija, y tiene que ser la misma que
+compara el servidor.
+
+`dismiss` es el método que cierra: Escape, el telón y Cancelar. `action` es la
+expresión del clic de confirmar. El slot va entre las viñetas y la palabra,
+para una línea de más, como un enlace a soporte.
 
 ## x-zygma-slide
 
@@ -1316,6 +1623,7 @@ daría dos superficies que se separan la primera vez que alguien calibre una.
 | `height` | `string` | `full` (por defecto) ocupa el costado entero; `auto` o una medida (`28rem`, `60vh`) lo deja flotando arriba, con 1rem de margen y las cuatro esquinas redondas |
 | `dismiss` | `?string` | Método Livewire que lo cierra. Ata el aspa, el telón y la tecla de escape |
 | `name` | `string` | Prefijo del `id` del título, para `aria-labelledby` |
+| `flush` | `bool` | El cuerpo a sangre: sin relleno y con un filete arriba. Deja en `--zygma-gutter` la sangría de la cabecera, 1.25rem |
 
 ```blade
 <x-zygma-slide :open="$abierto" title="Nombre ante el banco" dismiss="cerrarAyuda">
@@ -1437,7 +1745,7 @@ no se dan posiciones ni tamaños.
 
 | Clave del nodo | Qué hace |
 |---|---|
-| `id` | Lo que `desde` y `hasta` nombran |
+| `id` | Lo que `desde` y `hasta` nombran. Entero o cadena: se comparan como cadena |
 | `titulo`, `detalle`, `pie` | Texto principal, secundario y el de la banda inferior |
 | `icono` | Un `Htmlable`: `svg('lucide-user-plus')`. Un texto se escapa. Sin él, un disco |
 | `tipo` | `evento`, `decision`, `accion`, `fin` o `error`: tiñe el azulejo del icono |
@@ -1458,6 +1766,15 @@ no se dan posiciones ni tamaños.
     ]"
 />
 ```
+
+### La rueda y el dedo son de la página
+
+El diagrama vive en medio de una página que se lee hacia abajo, así que no se
+queda con ella (DUI-74). La rueda sola desplaza la página y saca la pista
+«Ctrl + rueda para acercar» (⌘ en un Mac); con Ctrl o ⌘ acerca hacia el
+puntero, y el pellizco del trackpad llega con Ctrl. En táctil el marco es
+`touch-action: pan-y`: un dedo en vertical desplaza la página, y el diagrama se
+mueve en horizontal o con la barra de abajo, que acerca, aleja y encuadra.
 
 ### Los conjuntos son cerrados
 
@@ -1492,6 +1809,17 @@ señal. Es solo visual y no se deshace; para persistirlo, el componente emite
 </div>
 ```
 
+### Para el lector y el teclado
+
+La raíz es un `role="group"` llamado «Diagrama de flujo»; `aria-label` le da
+otro nombre. Las conexiones se dicen en una lista oculta («Alta lleva a Valida
+(Sí)») y las etiquetas de las aristas no se leen sueltas. Al aprobar con el
+teclado, el foco pasa a la insignia que sustituye al botón.
+
+El lienzo se coloca al primer tamaño no nulo de su marco, así que un flujo
+dentro de una pestaña oculta sale bien al mostrarse, y se reencaja al cambiar
+de ancho mientras nadie haya movido la vista.
+
 ### Dagre va dentro del paquete
 
 Es la única librería de terceros que se empaqueta: 17 KB comprimidos, inline
@@ -1502,6 +1830,276 @@ actualizarla se copia el `dist` de npm encima de `resources/js/dagre.min.js`.
 
 Arrastrar nodos, conectarlos a mano, minimapa. Esto documenta un proceso;
 editarlo es otro componente.
+
+## x-zygma-toast
+
+El aviso que confirma lo que acaba de pasar sin interrumpir. Va **una vez en
+el layout**, al final del `body`: escucha `zygma-toast` en la ventana y pinta lo
+que `flash()` haya dejado en la sesión. Dos componentes en la misma página
+escucharían el mismo evento y cada toast saldría doble.
+
+```blade
+<x-zygma-toast mark="/img/logo.svg" style="--zygma-toast-top: 4.5rem" />
+```
+
+Se lanza desde Livewire con el trait, que tiene la forma de la API de
+TallStackUI —migrar una llamada es cambiar el `use`—, o desde Alpine con el
+evento:
+
+```php
+use Zygma\Ui\Concerns\Toasts;
+
+$this->toast()->success('Contacto guardado', 'Ana Torres ya está en tu lista.')->send();
+$this->toast()->error('No se pudo importar')->flash()->send();   // sobrevive a un redirect
+$this->toast()->info('Listo')->timeout(8000)->send();            // milisegundos
+```
+
+```blade
+<button x-on:click="$dispatch('zygma-toast', { type: 'success', title: 'Copiado' })">Copiar</button>
+```
+
+- **Los tonos son los métodos**: `success`, `error`, `warning` e `info`, con
+  el título y una descripción opcional. `send()` hace
+  `$this->dispatch('zygma-toast', type:, title:, description:, timeout:)`, así
+  que en la prueba del componente se afirma con
+  `->assertDispatched('zygma-toast', fn ($evento, $datos) => $datos['title'] === '…')`.
+- **El trait no depende de Livewire**: solo usa el `dispatch()` de quien lo
+  lleva y la sesión.
+- **`flash()` no despacha**: guarda el toast en la sesión y lo pinta la página
+  siguiente al arrancar. Acumula: dos en la misma petición son dos toasts.
+  Con `wire:navigate` los toasts vivos se van con la página —la nueva trae su
+  propio componente, vacío—, así que lo que deba llegar a ella va con
+  `flash()`. No lleva `@persist`.
+- **Dónde cuelga lo fija el layout** con `--zygma-toast-top` (1rem si no se
+  dice), por `style` o por clase, que van a la raíz: lo que mida su navbar y
+  un respiro. Es una variable y no un prop porque suele cambiar con el ancho.
+- **La marca de agua es opcional**: el prop `mark` con la URL de la imagen, o
+  `--zygma-toast-mark: url(...)` desde la hoja de la aplicación. Va al 9 %, que
+  es el techo con el que la × de encima sigue en 4,8:1.
+- **Es una pila**: el más nuevo al frente y hasta dos asomando. El puntero,
+  el foco o un toque la despliegan en lista y detienen todos los relojes; la
+  pestaña oculta también los detiene. Desplegada con más de uno aparece
+  «Cerrar todos».
+- **Dura lo que su tono** —éxito 4 s, información 5, aviso 7, error 10— o su
+  `timeout`. El reloj se lee en dos sitios, el filo de arriba y el nivel del
+  azulejo, que son la misma cuenta.
+- **Se anuncia como `status`, y el error como `alert`**, con `ariaNotify()` y,
+  donde no lo hay, en una región viva que ya está en la página. Escape cierra
+  el toast que tiene el foco, no el más nuevo: una tecla global le quitaría el
+  Escape a los diálogos.
+- **Cada aviso deja un recibo en los recientes**: hasta cien por pestaña, en
+  `sessionStorage`, que sobrevive a recargar y a `wire:navigate` y se va al
+  cerrar la pestaña. No van a `localStorage` ni a una tabla: llevan montos y
+  nombres, y un recibo de vista rápida no necesita sobrevivir a la pestaña. La
+  clave lleva el id de quien entró (`zygma-toast-recientes:{id}`), así que en
+  un equipo compartido quien entra no ve los de quien salió. Al arrancar, el
+  motor borra las listas de otros usuarios. Para que también se borren al
+  cerrar sesión, el layout de invitado tiene que montar `<x-zygma-toast />`.
+- **Los recientes los abre `<x-zygma-toast-trigger />`, en la barra**, junto a
+  la campana: un botón con cuántos hay en un círculo que topa en «+99». No va
+  fijo al borde de la página porque tapaba lo que hubiera en él. Abre la lista
+  en el sitio de la pila, con la tarjeta entera del aviso y el reloj quieto,
+  una × por recibo y «Vaciar». Un aviso nuevo la cierra. Escape, con el foco
+  dentro, la cierra y devuelve el foco al botón. Una utilidad que le pongas
+  gana sobre su hoja. Un botón propio abre lo mismo con
+  `$dispatch('zygma-toast-recientes')` y lee `$store.zygmaToast.cuenta`.
+- **El tono vive en el azulejo.** El borde y el filo son neutros. No le
+  añadas color al resto de la tarjeta: el icono queda en 3,3:1 con el azulejo
+  lleno, y es el margen más corto de la pieza.
+
+## x-zygma-tooltip y x-zygma-tooltips
+
+`data-tooltip="…"` en cualquier elemento le pone una burbuja (DUI-85), y
+`data-tooltip-position="left"` la lleva al costado. La pinta
+`<x-zygma-tooltips />`, que va **una vez en el layout**, al final del body,
+como `<x-zygma-dialogs />`: una sola burbuja para la página, en un
+`popover="manual"`, así que ningún ancestro con `overflow` la recorta. Varias
+piezas del paquete la emiten (el motivo de un interruptor bloqueado, una
+opción del riel); sin el motor en el layout, no se ve.
+
+```blade
+{{-- Un botón de solo icono: la burbuja le da nombre si no lo tiene --}}
+<button type="button" data-tooltip="Agregar variantes condicionales" wire:click="variantes">
+    @svg('lucide-git-branch', 'size-3.5')
+</button>
+
+{{-- El «?» junto a un rótulo --}}
+<span class="text-sm font-medium">Notas</span>
+<x-zygma-tooltip text="Visible en el detalle del producto" />
+```
+
+- **Se abre con el puntero y con el foco del teclado**, Escape la cierra y el
+  puntero puede pasar sobre ella sin que desaparezca (WCAG 1.4.13). El
+  primer Escape es de la burbuja: no cierra también el diálogo en el que
+  vive.
+- **El lector no espera al gesto.** Al cargar, y con lo que Livewire pinte
+  después, un elemento sin nombre toma el texto como `aria-label`, y uno con
+  otro nombre, como `aria-description`. Lo que escribió el autor gana. Si el
+  texto cambia o se va, la burbuja y los atributos lo siguen.
+- **`x-zygma-tooltip` es el «?»**: un `type="button"` cuyo nombre es el texto,
+  porque su único trabajo es decirlo. Un clic o un toque lo deja abierto
+  hasta otro clic o Escape, que es como se lee en un celular. Con `label`, el
+  nombre es ese y el texto queda de descripción.
+- **Lo que el usuario necesita para actuar no va en una burbuja**: va en el
+  `hint` del campo, a la vista.
+
+## x-zygma-dialogs
+
+El gemelo de `x-zygma-toast` para lo que pide una respuesta antes de seguir. Va
+**una vez en el layout**, al final del `body`: escucha `zygma-dialog` en la
+ventana y abre lo que `flash()` haya dejado en la sesión. Es la caja de
+`x-zygma-dialog` sobre un `<dialog>` nativo abierto con `showModal()`.
+
+```blade
+<x-zygma-dialogs />
+```
+
+Se lanza desde Livewire con el trait, que tiene la API del diálogo de
+TallStackUI. Migrar una llamada es cambiar el `use`:
+
+```php
+use Zygma\Ui\Concerns\Dialogs;
+
+$this->dialog()
+    ->question('¿Eliminar contacto?', "{$contacto->nombre} se va de tu lista.")
+    ->confirm('Eliminar', 'delete', $id)     // llama delete($id) en ESTE componente
+    ->cancel('Cancelar')                     // sin método: solo cierra
+    ->send();
+
+$this->dialog()->success('Cuenta importada')->flash()->send();   // sobrevive a un redirect
+```
+
+- **Los tonos son los métodos**: `success`, `error`, `info`, `warning` y
+  `question`, con el título y una descripción opcional. Con `error` y `warning`
+  el botón de aceptar es `danger`; con los demás, `primary`.
+- **Texto, nunca marcado.** El título y la descripción van en `x-text`. Lo que
+  escribió la gente se pasa tal cual: un `e()` heredado de TallStackUI, que
+  pinta con `x-html`, aquí se vería como `&lt;` literal. Al migrar se quita.
+- **`confirm(texto, método, params)` y `cancel(…)`**, los tres opcionales. El
+  método se llama en el componente que lanzó el diálogo y en ningún otro, con
+  `params` como único argumento, o sin argumentos si no hay. Sin `confirm()` el
+  diálogo lleva un botón «Entendido» que solo cierra. Sin `cancel()` no lleva
+  botón de cancelar.
+- **El método tiene que ser público** en el componente, porque lo llama el
+  navegador con `$wire.call()`. Valida y autoriza dentro, como en cualquier
+  acción de Livewire: que el diálogo lo haya pedido no prueba nada.
+- **El foco decide qué hace Enter.** Al abrir cae en aceptar, salvo en `error`
+  y `warning`, donde aceptar es el botón rojo: ahí va a cancelar, o a la equis
+  si no hay cancelar y aceptar llama un método. Así Enter no ejecuta lo que
+  no se deshace. TallStackUI acepta con Enter en todos los tonos.
+  **Escape y un clic en el telón lo descartan**, salvo con `persistent()`. La
+  equis cierra siempre. Un clic que empieza en la caja y se suelta en el
+  telón no descarta. Persistente no es absoluto: Chrome deja que el primer
+  Escape se prevenga solo si la página tuvo un clic o una tecla, así que un
+  diálogo que llega con `flash()` se cierra al primer Escape y, con
+  activación, al segundo seguido. Eso cuenta como descartar.
+- **`hook(['ok' | 'close' | 'dismiss' => ['method' => …, 'params' => …]])`**:
+  `ok` al aceptar un diálogo cuyo botón no llama nada, `close` al cerrar con la
+  equis y `dismiss` al descartar. Un momento que no existe lanza
+  `InvalidArgumentException`.
+- **Eventos de ventana**: `zygma-dialog:accepted`, `zygma-dialog:rejected` y
+  `zygma-dialog:dismissed`, con los datos del diálogo en `detail`.
+- **`flash()` no despacha** y `flash(true)` despacha y guarda. Sin `dispatch()`,
+  desde un controlador, va siempre a la sesión. En la página siguiente el
+  componente que lo lanzó ya no existe, así que sus botones solo cierran.
+- **En la prueba del componente** se afirma el evento:
+  `->assertDispatched('zygma-dialog', fn ($e, $d) => $d['confirm']['method'] === 'delete')`.
+  La respuesta se prueba llamando al método directamente.
+- **Lleva `wire:ignore`**: dentro de un componente Livewire, un morph le
+  quitaría el atributo `open` y lo cerraría sin pasar por el motor.
+
+## x-zygma-palette
+
+La búsqueda de Ctrl K. Va **una vez en el layout**, fuera de todo componente de
+Livewire, y la abre su disparador, Ctrl K o Cmd K, la barra fuera de un campo,
+o el evento `zygma-palette-open` en la ventana.
+
+```blade
+<x-zygma-palette
+    :index="route('buscar.indice', ['v' => $huella])"
+    :text="route('buscar.texto')"
+    :ask="route('buscar.preguntar')"
+    :badges="['manual' => ['label' => 'Manual', 'icon' => 'lucide-book-open']]"
+/>
+
+<x-zygma-palette-trigger />                       {{-- el de la barra --}}
+<x-zygma-palette-trigger size="lg" label="Buscar en la documentación" />
+<button x-on:click="$dispatch('zygma-palette-open', { scope: 'accesos' })">Buscar en Accesos</button>
+```
+
+La paleta no sabe qué busca. La aplicación le da tres URL, y cada una tiene su
+contrato.
+
+**`index`, el índice.** Un JSON que la paleta descarga la primera vez que se
+abre y recorre en el navegador. Ponle la huella del contenido en la URL y una
+caché larga: cuando cambie, cambia la URL.
+
+```json
+{
+  "groups": [{ "key": "accesos", "label": "Accesos", "icon": "lucide-key-round" }],
+  "entries": [
+    { "id": "accesos/usuarios", "group": "accesos", "title": "Usuarios", "subtitle": "Manual de usuario",
+      "icon": "lucide-book-open", "url": "/docs/accesos/usuarios", "weight": 800, "badge": "manual" },
+    { "id": "accesos/usuarios#roles", "group": "accesos", "parent": "accesos/usuarios", "title": "Roles",
+      "icon": "lucide-hash", "url": "/docs/accesos/usuarios#roles" },
+    { "id": "regla:D11", "group": "reglas", "code": "D11", "title": "Un permiso se nombra en español",
+      "icon": "lucide-scale", "url": "/docs/reglas#d11", "fuzzy": false },
+    { "id": "tema", "group": "acciones", "title": "Cambiar de tema", "icon": "lucide-moon",
+      "event": "cambiar-tema", "remember": false }
+  ],
+  "scopes": { "accesos": { "label": "Accesos", "ids": ["accesos/usuarios"] } },
+  "suggestions": ["accesos/usuarios"],
+  "icons": { "lucide-key-round": "<svg …>" }
+}
+```
+
+- **El orden de `groups` es el de desempate**: el grupo con el mejor acierto
+  va primero, y a igualdad manda ese orden.
+- **`weight` ordena por qué casa el título**: 600 si no se dice. El código
+  exacto gana a todo, y lo que solo casa por el subtítulo vale 200.
+- **`parent` anida**: una entrada cuya madre también casó sale debajo de ella,
+  hasta dos por madre. Un alcance que lleva a la madre trae a sus hijas.
+- **`url` navega y `event` despacha** un evento en la ventana, para lo que
+  solo la página sabe hacer.
+- **`remember: false`** deja una entrada fuera de lo reciente y de lo fijado.
+  **`fuzzy: false`** la deja fuera de «¿Quisiste decir…?».
+- **Los iconos los pinta la aplicación**: `icons` lleva el SVG de cada nombre
+  que usen los grupos y las entradas. El paquete no obliga a un set de iconos.
+- **`badge` es una clave de la prop `badges`**, que pinta el distintivo del
+  paquete con su `tone` e `icon`. Va a ancho fijo, para que caigan en columna.
+
+**`text`, el texto.** `GET {text}?q=…&scope=…` responde
+`{"results": [{"id", "group", "title", "document", "url", "snippet"}]}`. Lo
+pide cuando la persona deja de teclear y suma lo que llega al final de su
+grupo. `snippet` llega como HTML: **escápalo en el servidor** y marca lo
+buscado con `<mark>`. Es lo único que la paleta pinta tal como viene.
+
+**`ask`, la IA.** `POST {ask}` con `{"q", "scope"}`, con el token CSRF de la
+etiqueta meta o de la cookie. La respuesta es un `text/event-stream` con estos
+eventos, todos con JSON en `data`:
+
+| Evento | `data` | Cuándo |
+| --- | --- | --- |
+| `sources` | `[{"n": 1, "id", "title", "document", "url"}]` | Primero. Sale de la búsqueda, no del modelo |
+| `delta` | `{"text": "…"}` | Cada trozo de la respuesta |
+| `done` | `{}` | Al terminar |
+| `error` | `{"code": "no_sources"}` | `no_sources`, `limit` o `unavailable` |
+
+Vale también un JSON de una vez, `{"text", "sources"}` o `{"error": {"code"}}`,
+y un 429 se lee como `limit`. El paquete no conoce ningún SDK: la aplicación
+traduce el suyo a estos eventos.
+
+- **La fila «Preguntar» va siempre al final** y solo se elige con Enter o con
+  clic: Enter abre el primer resultado. Cuando nada casa, es la única fila.
+- **El texto del modelo se pinta como texto, nunca como HTML.** Una cita `[n]`
+  es un enlace solo si `n` está entre las fuentes; si no, queda como texto.
+- **Teclear, volver o cerrar cancela** la respuesta a medias. Se anuncia al
+  terminar, no con cada trozo.
+
+**Lo reciente y lo fijado** viven en `localStorage`, con el prefijo de
+`storage`. Un enlace de la página apunta una visita con
+`$store.zygmaPalette.visit(id)`. La paleta solo guarda ids: lo que ya no está en
+el índice deja de salir solo.
 
 ## x-zygma-inspector
 
@@ -1550,6 +2148,15 @@ el inspector abierto. Es el de Bitácora › Actividad. Para lo que interrumpe,
 - **El item** acepta `mono` (IP, hash, ruta) y `muted` (lo que falta). El
   valor se parte donde haga falta: va en un `<dl>`, no en una tabla, porque
   zygmatables no deja partir las dos primeras columnas de las tablas ajenas.
+- **`label-width`** en la sección es el ancho de los nombres en `rows`, sin
+  la sangría: 5rem por defecto, que alcanza para «Cuándo» o «IP». Un catálogo
+  con «Código CLABE» o «En los selectores» pide `6.5rem`.
+- **La sangría sale de `--zygma-gutter`** (0.75rem si nadie la pone). Dentro
+  de `<x-zygma-slide flush compact>` vale la de su cabecera, así que el
+  distintivo de cada sección cae debajo del azulejo y su título debajo del
+  del panel. Es la vista rápida de un registro del catálogo: el nombre del
+  registro de título del panel, lo que tiene en filas y lo que le falta en
+  su propia sección, cada dato con lo que cuesta no tenerlo.
 - **`resizable`** deja arrastrar su borde izquierdo desde `lg`, entre `min` y
   `max` en px (288 y 640 por defecto, y nunca más de media pantalla), o
   moverlo con ← → en pasos de 16px. Con `persist="registros"` el ancho se
@@ -1695,6 +2302,9 @@ es un estado, así que no es un tono; se pinta por clase como en el ejemplo.
 
 - `@svg('…')` sin clase renderiza un SVG sin tamaño; dentro del azulejo lo
   cubre `--zygma-tile-icon`.
+- **La hoja va en `@layer components`** (DUI-67): las utilidades del
+  consumidor ganan —`hidden`, `absolute`, `shrink`, `h-6 w-6` en el icono—.
+  Sin capa, una regla del paquete ganaba a cualquier utilidad.
 - Un azulejo sin `label` es decoración. Lleva `label` cuando no haya texto al
   lado que diga lo mismo.
 
@@ -1849,6 +2459,13 @@ cada pulsación. La diferencia la hacen el fondo y el color.
 
 Un campo de texto con su rótulo, su error y su pista. Con `rows` es un área.
 
+**Los afijos (prefijo, sufijo, lada y botones de paso) tienen el estilo
+Brasa:** un bloque con el relieve de los botones, el símbolo en el naranja de
+la marca con un 9 % de negro (5.0 a 1 en claro y 5.2 a 1 en oscuro, sin que la
+hoja sepa cuál es cuál) y el sufijo en versalitas. De ellos sale una luz que se
+desvanece dentro del campo; al enfocar, el afijo se enciende con el degradado
+del botón primario y la luz crece. Lo pone la hoja del campo: no hay prop.
+
 | Prop | Tipo | Qué hace |
 |---|---|---|
 | `label` | `?string` | El rótulo, atado al campo por `for`/`id` |
@@ -1875,15 +2492,26 @@ Un campo de texto con su rótulo, su error y su pista. Con `rows` es un área.
   24rem y el td y crece de 3 a 8 líneas (`field-sizing: content`), con el
   recuadro de la activa crecido. `x-model` va al `<textarea>` y escribe en
   vivo; `x-bind:maxlength` también llega. Abre con el cursor al final, nunca
-  con todo seleccionado. Enter avisa con `zygma-cell-enter` un tick después;
-  Mayús o Alt+Enter, salto de línea. ⤢ lleva la misma área a un panel grande
+  con todo seleccionado; mide a lo sumo el ancho de la ventana, para que ⤢
+  quepa en un celular. Enter avisa con `zygma-cell-enter` un tick después, con
+  los modificadores en `detail` (`enterkeyhint="done"`); Mayús o Alt+Enter,
+  salto de línea; a media composición (IME), Enter y Escape son del IME. ⤢ lleva la misma área a un panel grande
   y centrado con la forma de `x-zygma-dialog` (su caja y su telón, el
   distintivo en la cabecera y `x-zygma-btn` en el pie; DUI-43), con `title-from` de título (una expresión de JS, evaluada en la
   celda), Guardar —`zygma-cell-save`: guarda y se queda— y Cancelar; ahí Enter
-  es salto de línea, Ctrl o Cmd+Enter guarda y Escape vuelve. Tab y Escape del
-  área anclada son de la celda: como el área vive en el `body`, Tab y la
-  salida del foco se oyen en `window` con `dentro()`, y su Escape se reenvía
-  desde la raíz, que sí está en la celda.
+  es salto de línea, Ctrl o Cmd+Enter guarda y Escape vuelve; Tab recorre el
+  área, Cancelar y Guardar sin salir del panel, y Escape desde un botón también
+  vuelve. El panel grande es un `<dialog>` abierto con `showModal()` (DUI-66):
+  lo de fuera queda `inert` y el telón es su `::backdrop`; anclado va cerrado
+  y a la vista por su clase. Guardar lo cierra antes de avisar, para que la
+  celda pueda tomar el foco. Tab y Escape del área anclada son de la celda, y
+  como el área vive en el `body` **se cortan y se reenvían desde la raíz**,
+  que sí está en la celda: un `keydown` sintético que burbujea, con
+  `shiftKey` en el de Tab, así que quien oye en `window` con `dentro()` los
+  sigue oyendo. Escape no llega a `window` con su evento original —un slide o
+  un diálogo de fuera se cerrarían—. La salida del foco hacia algo enfocable
+  de fuera del área y su panel se avisa desde la raíz con `zygma-cell-leave`
+  (`detail.relatedTarget`); el `focusout` nativo sigue llegando.
 
 ```blade
 <x-zygma-input cell rows="3" x-model="borrador" title-from="contextoDeFila" x-bind:maxlength="limite.max" />
@@ -1912,9 +2540,14 @@ y de ahí salen el mensaje, el `aria-invalid` y el icono dentro del campo.
 del formulario bajo un campo que no lo pidió, así que el bloque va dentro de un
 `@if ($campo)`.
 
-**Dos deudas de `x-zygma-select`, para cuando se toque:** busca tres variantes
-sueltas de `wire:model` (`.live`, `.blur`) y se le escapan las encadenadas, y
-su `@error` no lleva esa guarda.
+### El id de un campo
+
+Sale del dato —el `wire:model`, si no el `x-model`, si no el `name`— y no del
+azar: uno nuevo en cada render hace que el morph de Livewire reemplace el campo
+y se pierda el foco. Dentro de un componente Livewire lleva además seis
+caracteres del componente (`zygma-input-search-a1b2c3`), para que dos tablas con
+`wire:model="search"` no compartan id. Quien necesite un id fijo —una prueba, un
+`getElementById`— lo pasa con el prop `id`, que gana siempre.
 
 ### El afijo no cambia el alto
 
@@ -1922,6 +2555,47 @@ El campo mide 36 px de fuera a fuera, con prefijo o sin él: dentro de la caja
 el marco es de ella, así que al control se le descuentan sus dos píxeles de
 borde. Sin ese descuento, dos campos hermanos en una rejilla quedan
 desalineados por dos píxeles.
+
+### Solo lectura: cursiva y candado, sin prop
+
+`readonly` es el atributo nativo y llega al control como cualquier otro. Un
+campo de solo lectura sigue contando, viaja en el formulario y se lee con el
+color del texto; la hoja lo pone en cursiva y le cuelga un candado al final,
+en `--ui-primary-500` (DUI-78). `disabled` no lleva nada de eso: el campo no
+cuenta y basta con apagarlo.
+
+```blade
+<x-zygma-input label="Slug" wire:model="form.slug" :readonly="(bool) $record" />
+```
+
+La regla vive en `zygma-input.css` sobre `:is(input, textarea).zygma-campo`, así
+que también la heredan el área, la caja de un afijo (ahí el candado entra en la
+fila, antes del sufijo) y `x-zygma-color`. El combobox no: su campo es el
+buscador. Si el campo tiene error, el aviso ocupa la esquina y el candado no
+sale.
+
+### La contraseña: ver lo escrito y Bloq Mayús, sin prop
+
+Con `type="password"` el campo trae al final un botón para ver lo escrito y
+un aviso mientras Bloq Mayús está activado, lo que traía la contraseña de
+TallStackUI (DUI-80). No hay `x-zygma-password`: es el mismo campo.
+
+```blade
+<x-zygma-input label="Contraseña" type="password" wire:model="form.password" autocomplete="new-password" />
+```
+
+- El botón es `type="button"`, para no enviar el formulario, con rótulo fijo
+  («Mostrar contraseña») y `aria-pressed`: el patrón de un botón de dos
+  estados. Va en el orden de Tab y se apaga con `disabled`.
+- El tipo del control lo cambia Alpine con `x-bind:type`, así que sobrevive a
+  un render de Livewire.
+- El aviso es un `<p role="status">` que ya está en la página, vacío: una
+  región viva que aparece con su texto no siempre se anuncia. Bloq Mayús se
+  lee con `getModifierState` en cada tecla y el aviso se va al salir.
+- Con prefijo o sufijo no hay botón: el final de la caja es del sufijo.
+- Con error, el aviso de inválido se corre a la izquierda del botón; de solo
+  lectura, el candado también.
+- Las reglas de fuerza y el generador de TallStackUI no entran.
 
 ### `money`: lo que se ve son pesos, lo que se guarda son centavos
 
@@ -1952,6 +2626,88 @@ total con la misma regla.
 
 `prefix` es para lo que acompaña al dato. Para pegarle un botón —un «Buscar»,
 un desplegable de moneda— eso es `x-zygma-group` con un `<input>` dentro.
+
+## x-zygma-number
+
+Un número ya decidido: entero, decimal o porcentaje. Por dentro es
+`x-zygma-input` en modo número, con lo que cada clase pide puesto de antemano.
+
+```blade
+<x-zygma-number label="Pagos" wire:model="pagos" min="1" />
+<x-zygma-number kind="decimal" decimals="4" label="Tipo de cambio" wire:model="tipoDeCambio" />
+<x-zygma-number kind="percent" label="Tasa anual" wire:model="tasa" min="0" max="100" />
+```
+
+- **`kind`**: `integer` (por defecto, 0 decimales y teclado de dígitos),
+  `decimal` (2 decimales) o `percent` (2 decimales y `%` al final).
+  `decimals` cambia los decimales de cualquiera.
+- **Lo que viaja es el número, o null** si queda vacío: `public ?int $pagos`,
+  `public ?float $tasa`. El campo enseña «1,250.5» y la cadena con comas nunca
+  llega al servidor. El porcentaje viaja como 12.5, no como 0.125.
+- **`min` y `max` recortan al salir del campo**, no a media escritura: teclear
+  «1» camino de «15» no salta al mínimo. Con `min` de 0 o más no se deja
+  teclear el menos.
+- **Para dinero, `x-zygma-input money`**, que guarda centavos enteros.
+
+## x-zygma-phone
+
+Un teléfono con su lada: la bandera y el código en un `<select>` al principio
+del campo, y el número con la máscara de su país.
+
+```blade
+<x-zygma-phone label="Teléfono" wire:model="telefono" />
+<x-zygma-phone label="WhatsApp" wire:model="whatsapp" :countries="['MX', 'US']" />
+```
+
+```php
+use Zygma\Ui\Rules\Telefono;
+
+$this->validate([
+    'telefono' => ['required', new Telefono],
+    'whatsapp' => ['nullable', new Telefono(['MX', 'US'], celular: true)],
+]);
+```
+
+- **Viaja el número internacional (E.164)**: `+525512345678`, o `''` sin
+  número. Un valor que llega con su `+` elige la lada solo, y pegar
+  `+57 300 123 4567` también la cambia.
+- **Las ladas, las máscaras y el ejemplo del `placeholder` salen de
+  libphonenumber** (`giggsey/libphonenumber-for-php-lite`), para cualquier
+  país. Sin `countries`, las de `Support\Paises::LADAS`: México, Estados
+  Unidos, Colombia, Argentina, Chile, Perú, Ecuador, Guatemala y Brasil.
+  `country` es la de por defecto, o la primera de la lista.
+- **Un país puede tener varias máscaras**, la del fijo y la del celular, y el
+  campo toma la primera en la que caben los dígitos: un fijo de Brasil tiene
+  10 y un celular 11; un celular de Argentina lleva su 9 (`+54 9 11…`).
+- **`Rules\Telefono` valida de verdad**, contra libphonenumber y no contra
+  una longitud: «+52123» tiene la forma pero no es un número. Con países,
+  solo esos; con `celular: true`, nada de fijos.
+- **La bandera es la redonda de circle-flags**, servida por el paquete.
+- **El `<select>` es nativo y transparente** sobre la bandera y el código:
+  cerrado enseña lo que cabe y abierto el país entero. El teclado y el lector
+  de pantalla hablan con él.
+
+## x-zygma-country
+
+Elegir un país: `x-zygma-select searchable` con los 249 de ISO 3166-1 ya
+puestos, en el idioma de la aplicación y con Latinoamérica primero.
+
+```blade
+<x-zygma-country label="País" wire:model="pais" />
+<x-zygma-country label="País de la cuenta" wire:model="pais" :countries="['MX', 'US', 'CO']" />
+```
+
+- **Viaja el código ISO de dos letras**: `MX`.
+- **Los nombres salen de `intl`**, ordenados con su `Collator`: la Á va junto
+  a la A. Sin `intl` queda el código.
+- **`countries`** limita la lista a esos códigos, sin grupos. Los props de
+  `x-zygma-select` valen aquí.
+- **Cada país con su bandera redonda**, de circle-flags (MIT), en
+  `resources/flags` y servida por la ruta `zygma-ui.flag` con caché de un año:
+  sin CDN. Las imágenes del desplegable cargan diferidas, así que abrir la
+  lista no baja las 249. Sin emojis de bandera: Windows enseña dos letras y un
+  sistema sin la fuente, cuadros vacíos.
+- **La búsqueda ignora los acentos**: «peru» encuentra Perú.
 
 ## x-zygma-stat
 
@@ -1998,6 +2754,38 @@ repetir el rótulo en cada fila es ruido.
 El componente es un dato, no una fila de datos. El `flex`, el hueco y el filete
 vertical entre dos los pone la vista, que es la que sabe cuántos caben.
 
+## x-zygma-progress
+
+El avance hacia un tope (DUI-81): una barra, o con `circle` un anillo con la
+cifra al centro.
+
+| Prop | Tipo | Qué hace |
+|---|---|---|
+| `percent` | `int\|float\|string` | Ya calculado; se acota de 0 a 100 |
+| `size` | `string` | Barra de 4, 6 u 8 px (`xs`, `sm`, `md`); anillo de 36, 48 o 64 px |
+| `tone` | `?string` | Sin él, el acento de la marca; `success`, `warning`, `danger` o `info` |
+| `circle` | `bool` | El anillo, con la cifra al centro |
+
+```blade
+<x-zygma-progress :percent="$cifra['porcentaje']" size="xs" :tone="$cifra['cerca'] ? 'danger' : null" aria-label="Correos de este mes" />
+<x-zygma-progress circle :percent="$progress" size="sm" />
+```
+
+- **El umbral es de la aplicación.** El componente no sabe qué es «cerca del
+  tope»: la vista calcula la condición y pasa el tono.
+- **Una cifra fuera de rango no saca la barra del riel.** Los enviados pueden
+  pasar la cuota; el ancho se queda en 100 y `aria-valuenow` también.
+- **Es un `role="progressbar"`** con `aria-valuenow`, `aria-valuemin` y
+  `aria-valuemax`. Sin `aria-label` ni `aria-labelledby` se llama «Progreso»:
+  el lector anuncia la cifra pero no de qué, así que conviene darle el nombre
+  de lo que la rodea.
+- **El anillo mide su trazo con `pathLength="100"`**: el porcentaje es el
+  largo del trazo, sin calcular la circunferencia. En cero el trazo no se
+  pinta, porque su punta redonda dejaría un punto.
+- No trae hoja: son utilidades de Tailwind escritas enteras en el componente
+  (`bg-line` el riel, `bg-{tono}` el relleno). Con movimiento reducido no
+  anima el cambio.
+
 ## x-zygma-badge
 
 Una etiqueta corta al lado de un dato. El tratamiento sale de lo que
@@ -2033,7 +2821,13 @@ el punto.
 `icon` es un nombre y no un slot porque suele llegar de una variable, como el
 icono de un parentesco guardado en la base. Se pinta con `svg()`: el paquete no
 instala blade-icons, y sin él en la aplicación el nombre se ignora y queda el
-punto.
+punto. **Un nombre que no existe, o vacío, también cae al punto** (DUI-67): uno
+viejo en la base tumbaba la página entera.
+
+El texto va en su propia caja, así que un `truncate` con un `max-w-*` en la
+pastilla pone la elipsis. La excepcional (`strong`) lleva un borde
+transparente: no se ve, salvo en `forced-colors`, donde el navegador quita los
+fondos y sin él quedaba en texto pelado.
 
 ### Si todo es `strong`, nada lo es
 
@@ -2084,7 +2878,8 @@ son utilidades.
 | `size` | `string` | `sm`, `md` (por defecto) o `lg`: mueve el redondeo y la sangría |
 | `padded` | `bool` | Acolcha el contenido. Apagado por defecto |
 | `glow` | `bool\|string` | Luz de cabecera: `dawn` (tres luces arriba, para una cabecera centrada; `glow` a secas), `corner` (desde la esquina, cabecera a la izquierda) o `edge` (un filo arriba, la más discreta) |
-| `tint` | `?string` | El color de esa luz, cualquier color CSS. Sin él, `--ui-primary-500` |
+| `tint` | `?string` | El color de esa luz, cualquier color CSS. Sin él, `--ui-primary-500`. Pasa por `Color::css`: con CSS de más se descarta |
+| `level` | `int` | El nivel del título de `title`, de 1 a 6. Por defecto 3: bajo un `<h1>` de página, pon 2 |
 
 ```blade
 <x-zygma-panel glow tint="#8a5a00">
@@ -2250,6 +3045,13 @@ nuestro», y no lo es.
 `color` tiñe la inicial o el icono y **no toca al retrato**. Un color de fondo
 detrás de una foto no se ve, pero pisar el degradado sí, y ahí el retrato
 desaparecería.
+
+**El texto contrasta solo** (DUI-67): sobre `color` y sobre el degradado de marca
+va con `contrast-color()`, con blanco de respaldo donde no llegue. Antes era
+blanco fijo, y un amarillo de marca daba 1.46:1. `image=""` cuenta como sin
+imagen, y el retrato carga diferido (`loading="lazy"`), porque en una lista va
+uno por fila. La inicial es la primera letra que se ve: una bandera o una «é»
+con el acento aparte no se parten.
 
 ### La escala es cerrada
 

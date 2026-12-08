@@ -58,9 +58,7 @@
         : e((string) $icono);
 @endphp
 
-@once('zygma-ui-group-styles')
-<style>{!! app('zygma-ui.group-styles') !!}</style>
-@endonce
+@include('zygma-ui::parts.hojas.group')
 
 <div
     {{ $attributes->whereDoesntStartWith('wire:')->class([...$contenedor, $size === 'md' ? 'zygma-group-md' : 'zygma-group-sm']) }}

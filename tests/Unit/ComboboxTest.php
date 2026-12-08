@@ -53,7 +53,7 @@ class ComboboxTest extends TestCase
             ['label' => 'Bancos', 'options' => [['label' => 'BBVA', 'value' => 12]]],
         ]]);
 
-        $this->assertSame(1, preg_match('/data-zygma-combobox-options>(.*?)<\/script>/s', $html, $m));
+        $this->assertSame(1, preg_match('/data-zygma-cfg>(.*?)<\/script>/s', $html, $m));
         $this->assertSame(
             [
                 ['label' => '</script><b>', 'value' => 1, 'group' => null],
@@ -135,8 +135,61 @@ class ComboboxTest extends TestCase
         $this->assertStringContainsString('x-html="item.icon"', $html);
         $this->assertStringContainsString('<img :src="item.image" alt=""', $html);
         $this->assertStringContainsString('{ backgroundColor: item.color }', $html);
-        // Sin rótulo, las dos caras son lo único oculto al lector de pantalla.
-        $this->assertSame(2, substr_count($html, 'aria-hidden="true"'));
+        // Sin rótulo, lo único oculto al lector de pantalla son las dos caras
+        // y la fila de «sin resultados», que anuncia la región viva.
+        $this->assertSame(3, substr_count($html, 'aria-hidden="true"'));
+    }
+
+    /**
+     * Con `search-using` busca el servidor (DUI-64), como en el desplegable: el
+     * nombre del método llega al componente de Alpine, y el tope de filas
+     * también. Sin él, ninguno de los dos: lo de siempre no cambia.
+     */
+    public function test_search_using_y_el_tope_llegan_al_componente(): void
+    {
+        $html = $this->render('<x-zygma-combobox search-using="buscarBancos" :limit="20" />');
+
+        $this->assertStringContainsString(e("zygmaCombobox({ query: null, searchUsing: 'buscarBancos', limit: 20 })"), $html);
+        $this->assertStringNotContainsString('search-using', $html);
+        $this->assertStringContainsString('zygmaCombobox({ query: null })', $this->render('<x-zygma-combobox />'));
+    }
+
+    /**
+     * La lista pinta hasta el tope, y solo abierta: 2 000 opciones eran 12 000
+     * nodos en cada campo, también con la lista cerrada. Lo que no cabe se
+     * cuenta debajo.
+     */
+    public function test_la_lista_se_pinta_abierta_y_hasta_el_tope(): void
+    {
+        $html = $this->render('<x-zygma-combobox />');
+
+        $this->assertStringContainsString('x-for="(item, i) in (open ? visible.slice(0, limit) : [])"', $html);
+        $this->assertMatchesRegularExpression("/x-show=\"open && visible\\.length > limit\"[^>]*>\\s*<span x-text=\"'[^']+'\\.replace\\(':count', visible\\.length - limit\\)\"/", $html);
+    }
+
+    /**
+     * Una opción `disabled` se ve y se anuncia apagada (DUI-64); la de
+     * `description` trae su segunda línea, como en el autocompletado.
+     */
+    public function test_cada_opcion_puede_ir_apagada_y_traer_su_descripcion(): void
+    {
+        $html = $this->render('<x-zygma-combobox />');
+
+        $this->assertStringContainsString(':aria-disabled="item.disabled ? \'true\' : null"', $html);
+        $this->assertStringContainsString('x-on:mouseenter="item.disabled || (active = i)"', $html);
+        $this->assertStringContainsString('<span x-show="item.description" class="block truncate text-xs font-normal text-content-muted" x-text="item.description"></span>', $html);
+    }
+
+    /**
+     * El hueco `empty` va fuera de la lista, que solo admite opciones, y se ve
+     * cuando lo tecleado no casa con nada. Sin hueco, la fila de siempre.
+     */
+    public function test_el_hueco_del_vacio_va_fuera_de_la_lista(): void
+    {
+        $html = $this->render('<x-zygma-combobox><x-slot:empty><button type="button">Crear</button></x-slot:empty></x-zygma-combobox>');
+
+        $this->assertMatchesRegularExpression('/<\/ul>\s*<div x-ref="vacio"[^>]*>\s*<button type="button">Crear<\/button>/', $html);
+        $this->assertStringNotContainsString('x-ref="vacio"', $this->render('<x-zygma-combobox />'));
     }
 
     public function test_query_llega_como_expresion_al_componente_de_alpine(): void
@@ -151,5 +204,30 @@ class ComboboxTest extends TestCase
 
         $this->assertSame(1, substr_count($html, 'Alpine.data("zygmaCombobox"'));
         $this->assertSame(1, substr_count($html, ':where(.zygma-select-panel) {'));
+    }
+
+    /**
+     * La lista se llama como el campo, y si no tiene rótulo —la celda—,
+     * «Opciones»: un `listbox` sin nombre no se anuncia (DUI-59).
+     */
+    public function test_la_lista_tiene_nombre(): void
+    {
+        $nombre = fn (string $blade): string => preg_match('/role="listbox"\s+aria-label="([^"]*)"/', $this->render($blade), $m) ? $m[1] : '';
+
+        $this->assertSame('Banco', $nombre('<x-zygma-combobox label="Banco" />'));
+        $this->assertSame('Producto', $nombre('<x-zygma-combobox cell aria-label="Producto" />'));
+        $this->assertSame(__('zygma-ui::autocomplete.options'), $nombre('<x-zygma-combobox cell />'));
+    }
+
+    /**
+     * «No está en la lista» lo anuncia una región viva fuera de la lista; la
+     * fila que lo enseña no es una opción y no se lee dos veces.
+     */
+    public function test_sin_resultados_se_anuncia_en_una_region_viva(): void
+    {
+        $html = $this->render('<x-zygma-combobox label="Banco" />');
+
+        $this->assertMatchesRegularExpression('/<p[^>]*role="status"[^>]*x-text="[^"]*visible\.length[^"]*"/', $html);
+        $this->assertMatchesRegularExpression('/<li aria-hidden="true" x-bind:hidden="visible\.length > 0"/', $html);
     }
 }

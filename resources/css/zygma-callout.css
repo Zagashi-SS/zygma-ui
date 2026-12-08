@@ -29,7 +29,7 @@
     }
 
     .zygma-callout-tip { --zygma-callout-tone: var(--ui-success, #15803d); }
-    .zygma-callout-important { --zygma-callout-tone: var(--ui-primary-500, #e85002); }
+    .zygma-callout-important { --zygma-callout-tone: var(--ui-primary-500, #c44000); }
     .zygma-callout-warning { --zygma-callout-tone: var(--ui-warning, #b45309); }
     .zygma-callout-caution { --zygma-callout-tone: var(--ui-danger, #dc2626); }
 

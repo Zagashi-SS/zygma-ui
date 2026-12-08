@@ -198,6 +198,22 @@ class SlideTest extends TestCase
         $this->assertStringContainsString('overflow-y-auto', $html);
     }
 
+    /**
+     * A sangre, el cuerpo pierde el relleno, gana el filete de arriba y deja
+     * la sangría de la cabecera en `--zygma-gutter`, que es lo que alinea los
+     * distintivos de x-zygma-inspector con el azulejo.
+     */
+    public function test_a_sangre_el_cuerpo_va_sin_relleno_y_deja_la_sangria(): void
+    {
+        $cuerpo = fn (string $props): string => preg_match('/<div\s+class="min-h-0 flex-1 overflow-y-auto[^"]*"/', $this->render('<x-zygma-slide :open="true" title="T" '.$props.'>c</x-zygma-slide>'), $m) ? $m[0] : '';
+
+        $this->assertStringContainsString('px-5 pb-5 pt-3.5', $cuerpo(''));
+        $this->assertStringNotContainsString('--zygma-gutter', $cuerpo(''));
+
+        $this->assertStringNotContainsString('px-5', $cuerpo('flush'));
+        $this->assertStringContainsString('border-t border-line [--zygma-gutter:1.25rem]', $cuerpo('flush'));
+    }
+
     /** Comparte cromo y telón con el diálogo: una sola superficie que calibrar. */
     public function test_usa_el_cromo_del_dialogo(): void
     {

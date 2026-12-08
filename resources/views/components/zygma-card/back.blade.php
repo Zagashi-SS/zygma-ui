@@ -32,6 +32,7 @@
         : 'left: 0; top: 6.5cqw; width: 100%; height: 14.8cqw;';
     $material = in_array($finish, ['metal', 'chrome', 'glass', 'holo', 'carbon', 'paper', 'noir', 'linen'], true) ? $finish : null;
     $shader = in_array($material, ['metal', 'chrome'], true) ? $material : null;
+    $nombre = implode(' · ', array_filter([$bank, filled($issuer) ? __('zygma-ui::card.issued_by').' '.$issuer : null], 'filled'));
 @endphp
 
 <div {{ $attributes->merge(['class' => '@container w-full']) }}>
@@ -46,8 +47,7 @@
             box-shadow: 0 1.4cqw 3.2cqw -1.4cqw rgb(0 0 0 / 0.45), inset 0 0.15cqw 0 rgb(255 255 255 / 0.18);
             {{ $font ? "font-family: {$font};" : '' }}
         "
-        role="img"
-        aria-label="{{ trim(($bank ?? '').' · '.($issuer ?? '')) }}"
+        @if ($nombre) role="img" aria-label="{{ $nombre }}" @endif
     >
         @if ($material)
             @include('zygma-ui::parts.material', ['shader' => $shader, 'seed' => crc32((string) ($bank.'back')) % 1000 / 100])

@@ -73,18 +73,20 @@ class FlowTest extends TestCase
     }
 
     /**
-     * Dos lienzos en la misma página no pueden compartir el id del marcador:
-     * el navegador resolvería los dos `url(#…)` contra el primero, y el color
-     * de la punta dejaría de seguir a su línea.
+     * El id del marcador sale del grafo: el mismo flujo da el mismo id en
+     * cada render, que es lo que Livewire compara, y dos flujos distintos en
+     * la misma página no comparten marcador, que el navegador resolvería
+     * contra el primero.
      */
-    public function test_cada_lienzo_tiene_su_propio_id_de_marcador(): void
+    public function test_el_id_del_marcador_es_estable_y_distinto_por_flujo(): void
     {
-        $html = $this->render($this->flujo().$this->flujo());
+        $id = fn (string $html): string => preg_match('/id="(zygma-punta-[a-z0-9]+)"/', $html, $m) ? $m[1] : '';
 
-        preg_match_all('/id="(zygma-punta-[a-z0-9.]+)"/', $html, $encontrados);
+        $uno = $id($this->render($this->flujo()));
 
-        $this->assertCount(2, $encontrados[1]);
-        $this->assertCount(2, array_unique($encontrados[1]));
+        $this->assertNotSame('', $uno);
+        $this->assertSame($uno, $id($this->render($this->flujo())));
+        $this->assertNotSame($uno, $id($this->render($this->flujo(arista: "['desde' => 'b', 'hasta' => 'a']"))));
     }
 
     /**
@@ -207,5 +209,104 @@ class FlowTest extends TestCase
         $this->assertStringContainsString("this.\$dispatch('zygma-flow-accion'", $html);
         // Y el nodo de abajo, que esperaba, pasa a «en curso» cuando le llega.
         $this->assertStringContainsString('zygma-nodo-corriendo', $this->render($this->flujo('vista="compacta"', extra: ", 'accion' => 'Aprobar'")));
+    }
+
+    /**
+     * Los ids de los nodos se comparan como cadena: con enteros en `nodos` y
+     * cadenas en `aristas`, el nodo que decide se quedaba sin sus botones.
+     */
+    public function test_los_botones_de_rama_salen_aunque_los_ids_sean_numeros(): void
+    {
+        $html = $this->marcado(<<<'BLADE'
+        <x-zygma-flow
+            :nodos="[['id' => 1, 'titulo' => 'Decide'], ['id' => 2, 'titulo' => 'Sigue'], ['id' => 3, 'titulo' => 'Para']]"
+            :aristas="[['desde' => '1', 'hasta' => '2', 'rama' => 'si'], ['desde' => '1', 'hasta' => '3', 'rama' => 'no']]"
+            :ramas="['si' => ['rotulo' => 'Sigue', 'tono' => 'success'], 'no' => ['rotulo' => 'Para', 'tono' => 'danger']]"
+        />
+        BLADE);
+
+        $this->assertSame(2, substr_count($html, ':aria-pressed='));
+    }
+
+    /**
+     * Un id con apóstrofo no rompe las expresiones de Alpine: todos viajan
+     * con `Js::from`, que lo escapa para JavaScript y no para HTML.
+     */
+    public function test_un_id_con_apostrofo_no_rompe_las_expresiones(): void
+    {
+        $html = $this->marcado(<<<'BLADE'
+        <x-zygma-flow :nodos="[['id' => 'o\'hara', 'titulo' => 'Uno'], ['id' => 'b', 'titulo' => 'Dos']]" :aristas="[['desde' => 'o\'hara', 'hasta' => 'b']]" />
+        BLADE);
+
+        $this->assertStringContainsString("cajas['o\\u0027hara']", $html);
+        $this->assertStringNotContainsString("cajas['o&#039;hara']", $html);
+    }
+
+    /**
+     * El dibujo va oculto al lector: las conexiones se dicen en una lista, y
+     * la raíz es un grupo con nombre. Las etiquetas flotantes de las aristas
+     * no se leen sueltas, antes que los nodos.
+     */
+    public function test_dice_en_texto_quien_conecta_con_quien(): void
+    {
+        $html = $this->marcado($this->flujo(arista: "['desde' => 'a', 'hasta' => 'b', 'etiqueta' => 'Sí']"));
+
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="zygmaFlow[^>]*role="group"[^>]*aria-label="'.preg_quote(e(__('zygma-ui::flow.label')), '/').'"/', $html);
+        $this->assertStringContainsString('<li>'.e(__('zygma-ui::flow.conexion', ['desde' => 'Empieza', 'hasta' => 'Acaba'])).' (Sí)</li>', $html);
+        $this->assertMatchesRegularExpression('/<span[^>]*aria-hidden="true"[^>]*>Sí<\/span>/u', $html);
+    }
+
+    /**
+     * El nombre del grupo se puede cambiar, y gana el de quien lo usa.
+     */
+    public function test_el_nombre_del_grupo_lo_puede_poner_quien_lo_usa(): void
+    {
+        $html = $this->marcado($this->flujo('aria-label="Alta de un cliente"'));
+
+        $this->assertSame(1, substr_count($html, 'aria-label="Alta de un cliente"'));
+        $this->assertStringNotContainsString('aria-label="'.e(__('zygma-ui::flow.label')).'"', $html);
+    }
+
+    /**
+     * `overflow: clip` y no `hidden`: con `hidden`, enfocar un nodo fuera de
+     * la vista desplaza la raíz y deja la barra fuera del marco.
+     */
+    public function test_la_raiz_recorta_sin_ser_desplazable(): void
+    {
+        $html = $this->marcado($this->flujo());
+
+        $this->assertMatchesRegularExpression('/<div[^>]*x-data="zygmaFlow[^>]*class="[^"]*\boverflow-clip\b/', $html);
+        $this->assertStringNotContainsString('zygma-lienzo relative overflow-hidden', $html);
+    }
+
+    /**
+     * Al aprobar, el botón desaparece: la insignia que lo sustituye recibe el
+     * foco, para que no caiga en `body`.
+     */
+    public function test_la_insignia_de_aprobado_puede_recibir_el_foco(): void
+    {
+        $html = $this->marcado($this->flujo('vista="compacta"', extra: ", 'accion' => 'Aprobar'"));
+
+        $this->assertMatchesRegularExpression('/<span[^>]*data-aprobado[^>]*tabindex="-1"/', $html);
+    }
+
+    /**
+     * El diagrama no se queda con la página (DUI-74): la rueda sola es de la
+     * página y saca la pista de cómo acercar, y un dedo en vertical también
+     * desplaza la página. Con `touch-none` y un `preventDefault` sin
+     * condición, pasar el puntero o el dedo por encima la dejaba quieta.
+     */
+    public function test_el_diagrama_suelta_la_rueda_y_el_dedo(): void
+    {
+        $html = $this->marcado($this->flujo());
+
+        $this->assertStringContainsString('touch-pan-y', $html);
+        $this->assertStringNotContainsString('touch-none', $html);
+        $this->assertStringContainsString('x-show="pista"', $html);
+        $this->assertStringContainsString(e(str_replace(':tecla', '', __('zygma-ui::flow.wheel_hint'))), e($html));
+
+        $js = (string) file_get_contents(__DIR__.'/../../resources/js/zygma-flow.js');
+        $rueda = substr($js, strpos($js, 'rueda(e) {'), 400);
+        $this->assertMatchesRegularExpression('/if \(!e\.ctrlKey && !e\.metaKey\)[\s\S]*return;[\s\S]*e\.preventDefault\(\)/', $rueda);
     }
 }

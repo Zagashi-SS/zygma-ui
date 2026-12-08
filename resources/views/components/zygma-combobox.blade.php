@@ -7,8 +7,15 @@
     //   [['label' => 'Bancos', 'options' => [['label' => 'BBVA', 'value' => 12]]]]
     // Cada una puede traer su cara, con la forma del select: `image` (una
     // URL), `color` (el cuadrado con la inicial) o `icon` (un SVG ya resuelto
-    // en PHP, de una lista cerrada: se pinta con x-html).
+    // en PHP, de una lista cerrada: se pinta con x-html). Y `description`, una
+    // segunda línea que también se busca, o `disabled`, que la apaga.
     'options' => [],
+    // El método del componente de Livewire que busca, como en el select:
+    // recibe lo tecleado y devuelve las opciones que casan, con la forma de
+    // `options`. Con él, `options` solo trae lo elegido, para ponerle nombre.
+    'searchUsing' => null,
+    // Las filas que se pintan; lo demás se cuenta debajo.
+    'limit' => 100,
     'emptyText' => null,
     'id' => null,
     'required' => false,
@@ -45,16 +52,23 @@
     }
 
     // El enlace va al elemento de Alpine y no al campo: lo tecleado no es el
-    // dato, el dato es el `value` de lo elegido.
-    $enlace = $attributes->filter(
-        fn ($valor, string $clave): bool => $clave === 'x-model' || $clave === 'wire:model' || str_starts_with($clave, 'wire:model.')
-    );
-    $campoDelModelo = collect($enlace->getAttributes())->except('x-model')->first();
+    // dato, el dato es el `value` de lo elegido. Enlace, id y error salen de
+    // `Support\Campo`, el mismo para todos los campos (DUI-61).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-combobox', $id, $errors ?? null);
+    $enlace = $pieza->enlace;
+    $uid = $pieza->id;
+    $conError = $pieza->error !== null;
+    // En la celda no hay pie: el encabezado de la columna ya dice lo que diría.
+    $describe = $cell ? null : $pieza->describe($hint);
 
-    $uid = $id ?? 'zygma-combobox-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
+    $vacio = $emptyText ?? __('zygma-ui::autocomplete.empty');
 
-    $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    // Lo que recibe el componente de Alpine: solo lo que se pasó, para que el
+    // de siempre siga siendo `zygmaCombobox({ query: null })`.
+    $config = 'query: '.($query ?? 'null')
+        .($optionsFrom !== null ? ', options: ('.$optionsFrom.') ?? []' : '')
+        .($searchUsing !== null ? ', searchUsing: '.\Illuminate\Support\Js::from($searchUsing) : '')
+        .((int) $limit !== 100 ? ', limit: '.(int) $limit : '');
 
     // En la celda, el editor del contrato de la celda de captura: sin borde,
     // radio, sombra ni anillo propios. Llena el <td> con el texto a los mismos
@@ -89,15 +103,11 @@
     celda de captura —el banco, la categoría—, donde se llega con Tab y se
     teclea sin soltar el teclado.
 --}}
-@once('zygma-ui.input-styles')
-    <style>{!! app('zygma-ui.input-styles') !!}</style>
-@endonce
-@once('zygma-ui.select-styles')
-    <style>{!! app('zygma-ui.select-styles') !!}</style>
-@endonce
-@once('zygma-ui.combobox')
+@include('zygma-ui::parts.hojas.input')
+@include('zygma-ui::parts.hojas.select')
+@assets
     <script>{!! app('zygma-ui.combobox') !!}</script>
-@endonce
+@endassets
 
 <div {{ $attributes->only('class')->class(['w-full' => ! $cell]) }} wire:ignore.self>
     @if ($label && ! $cell)
@@ -114,12 +124,12 @@
     {{-- En la celda, nada se posiciona entre el campo y el <td>: el campo se
          coloca contra él, de borde a borde. --}}
     <div
-        x-data="zygmaCombobox({ query: {{ $query ?? 'null' }}{{ $optionsFrom !== null ? ', options: ('.$optionsFrom.') ?? []' : '' }} })"
+        x-data="zygmaCombobox({ {{ $config }} })"
         x-modelable="model"
         {{ $enlace }}
         @class(['relative' => ! $cell, 'zygma-campo-invalid' => $conError])
     >
-        <script type="application/json" data-zygma-combobox-options>@json($flat)</script>
+        {{ \Zygma\Ui\Support\ConfigEnScript::script($flat) }}
 
         <input
             type="text"
@@ -134,24 +144,31 @@
             spellcheck="false"
             @if ($cell) x-init="$el.focus(); openPanel()" @endif
             x-on:input="input($event)"
+            x-on:keydown="place($event)"
+            x-on:mousedown="placed = true"
             x-on:click="openPanel()"
-            x-on:keydown.down.prevent="move(1)"
-            x-on:keydown.up.prevent="move(-1)"
+            x-on:keydown.down="move(1, $event)"
+            x-on:keydown.up="move(-1, $event)"
             x-on:keydown.enter="enter($event)"
             x-on:keydown.tab="tab()"
             x-on:keydown.escape="escape($event)"
             x-on:blur="left()"
             {{ $campo }}
-            @if ($conError) aria-invalid="true" @endif
+            @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif
         >
 
+        {{-- Lo que el lector oye cuando lo tecleado no casa con nada. --}}
+        <p role="status" class="sr-only" x-text="open && typed && ! loading && ! visible.length ? @js($vacio) : ''"></p>
+
         {{-- El panel sale al `body` y se ancla: la caja con scroll de una tabla
-             no lo recorta. Las filas no toman el foco (`mousedown.prevent`),
-             que se queda en el campo. Se oculta con `hidden` y no con
+             no lo recorta. Nada en él toma el foco (`mousedown.prevent`), que
+             se queda en el campo: tampoco el rótulo de un grupo ni el relleno,
+             que lo dejaban en el `body`. Se oculta con `hidden` y no con
              `x-show`, que espera un cuadro de animación. --}}
         <template x-teleport="body">
             <div
                 x-bind:hidden="!open"
+                x-on:mousedown.prevent
                 @if ($cell)
                     x-anchor.fixed.bottom-start="open && { getBoundingClientRect: () => {{ $ancla }}.getBoundingClientRect(), contextElement: {{ $ancla }} }"
                 @else
@@ -168,9 +185,13 @@
                     id="{{ $uid }}-list"
                     x-ref="list"
                     role="listbox"
+                    aria-label="{{ $label ?? $attributes->get('aria-label') ?? __('zygma-ui::autocomplete.options') }}"
+                    :aria-busy="loading"
                     class="max-h-64 overflow-y-auto overscroll-contain py-1"
                 >
-                    <template x-for="(item, i) in visible" :key="i + '|' + item.value">
+                    {{-- Solo abierta y hasta el tope (DUI-64): 2 000 opciones eran
+                         12 000 nodos por campo, también con la lista cerrada. --}}
+                    <template x-for="(item, i) in (open ? visible.slice(0, limit) : [])" :key="i + '|' + item.value">
                         <li role="presentation">
                             {{-- El rótulo del grupo aparece cuando cambia: la
                                  lista filtrada no deja uno huérfano. --}}
@@ -185,10 +206,13 @@
                                 :id="'{{ $uid }}-opt-' + i"
                                 role="option"
                                 :aria-selected="active === i"
+                                :aria-disabled="item.disabled ? 'true' : null"
                                 x-on:mousedown.prevent="pick(i)"
-                                x-on:mouseenter="active = i"
-                                class="flex cursor-pointer items-center gap-2 py-2 pe-3 text-sm transition-colors"
+                                x-on:mouseenter="item.disabled || (active = i)"
+                                class="flex items-center gap-2 py-2 pe-3 text-sm transition-colors"
                                 :class="{
+                                    'cursor-pointer': !item.disabled,
+                                    'cursor-default opacity-50': item.disabled,
                                     @if ($cell)
                                         'font-semibold text-content': isChosen(item.value),
                                         'zygma-select-option-hover text-content': active === i,
@@ -220,26 +244,39 @@
                                         </template>
                                     </span>
                                 </template>
-                                <span class="truncate" x-text="item.label"></span>
+                                <span class="min-w-0">
+                                    <span class="block truncate" x-text="item.label"></span>
+                                    <span x-show="item.description" class="block truncate text-xs font-normal text-content-muted" x-text="item.description"></span>
+                                </span>
                             </div>
                         </li>
                     </template>
 
-                    <li x-bind:hidden="visible.length > 0" class="px-3 py-4 text-center text-sm text-content-muted">
-                        {{ $emptyText ?? __('zygma-ui::autocomplete.empty') }}
+                    <li aria-hidden="true" x-bind:hidden="visible.length > 0" class="px-3 py-4 text-center text-sm text-content-muted">
+                        <span x-show="loading">{{ __('zygma-ui::autocomplete.loading') }}</span>
+                        <span x-show="! loading && waiting">{{ __('zygma-ui::autocomplete.type_to_search') }}</span>
+                        <span x-show="! loading && ! waiting">{{ $vacio }}</span>
                     </li>
                 </ul>
+
+                {{-- El hueco del vacío, fuera de la lista, que solo admite
+                     opciones: lo que se ofrece cuando lo tecleado no casa con
+                     nada, como «crear este banco». Enter pulsa su primer botón;
+                     dentro, `text` es lo tecleado. --}}
+                @isset($empty)
+                    <div x-ref="vacio" x-show="open && typed && ! loading && ! visible.length" class="border-t border-line px-3 py-2 text-sm">
+                        {{ $empty }}
+                    </div>
+                @endisset
+
+                <p x-show="open && visible.length > limit" class="border-t border-line px-3 py-1.5 text-xs text-content-muted">
+                    <span x-text="@js(__('zygma-ui::autocomplete.more')).replace(':count', visible.length - limit)"></span>
+                </p>
             </div>
         </template>
     </div>
 
-    @if ($campoDelModelo && ! $cell)
-        @error($campoDelModelo)
-            <p class="mt-1.5 text-xs text-danger">{{ $message }}</p>
-        @enderror
-    @endif
-
-    @if ($hint && ! $cell)
-        <p class="mt-1.5 text-xs text-content-muted">{{ $hint }}</p>
-    @endif
+    @unless ($cell)
+        @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
+    @endunless
 </div>

@@ -21,19 +21,14 @@
 
 @php
     // El enlace va al elemento de Alpine y no al campo: con `strict`, lo
-    // tecleado no es todavía el dato. Se busca por prefijo, como en el campo
-    // de texto, para no perder `wire:model.live.debounce.400ms`.
-    $enlace = $attributes->filter(
-        fn ($valor, string $clave): bool => $clave === 'x-model' || $clave === 'wire:model' || str_starts_with($clave, 'wire:model.')
-    );
-    $campoDelModelo = collect($enlace->getAttributes())->except('x-model')->first();
-
-    // El id sale del dato y no del azar: uno nuevo en cada render hacía que
-    // el morph de Livewire tomara el campo por otro y lo reemplazara.
-    $uid = $id ?? 'zygma-autocomplete-'.($campoDelModelo ? Str::slug($campoDelModelo) : Str::random(6));
-
+    // tecleado no es todavía el dato.
+    // Enlace, id y error salen de `Support\Campo`, el mismo para todos los campos (DUI-55).
+    $pieza = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-autocomplete', $id, $errors ?? null);
+    $enlace = $pieza->enlace;
+    $uid = $pieza->id;
     $errors ??= new \Illuminate\Support\ViewErrorBag;
-    $conError = $campoDelModelo && $errors->has($campoDelModelo);
+    $conError = $pieza->error !== null;
+    $describe = $pieza->describe($hint);
 
     $chico = $size === 'sm';
 
@@ -64,17 +59,13 @@
     Toma prestadas las hojas del campo y del desplegable en vez de traer una
     propia: el campo se ve como uno de texto y el panel como el del select.
 --}}
-@once('zygma-ui.input-styles')
-    <style>{!! app('zygma-ui.input-styles') !!}</style>
-@endonce
-@once('zygma-ui.select-styles')
-    <style>{!! app('zygma-ui.select-styles') !!}</style>
-@endonce
-@once('zygma-ui.autocomplete')
+@include('zygma-ui::parts.hojas.input')
+@include('zygma-ui::parts.hojas.select')
+@assets
     <script>{!! app('zygma-ui.autocomplete') !!}</script>
-@endonce
+@endassets
 
-<div {{ $attributes->only('class')->class(['w-full']) }} wire:ignore.self>
+<div {{ $attributes->only('class')->class(['w-full' => ! preg_match('/(^|\s)!?w-/', (string) $attributes->get('class'))]) }} wire:ignore.self>
     @if ($label)
         <label for="{{ $uid }}" class="mb-1 block text-sm font-medium text-content">
             {{ $label }}
@@ -113,7 +104,7 @@
             x-on:keydown.escape="escape($event)"
             x-on:blur="left()"
             {{ $campo }}
-            @if ($conError) aria-invalid="true" @endif
+            @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif
         >
 
         {{-- El panel sale al `body` y se ancla al campo, como el del select:
@@ -171,13 +162,5 @@
         </template>
     </div>
 
-    @if ($campoDelModelo)
-        @error($campoDelModelo)
-            <p class="mt-1.5 text-xs text-danger">{{ $message }}</p>
-        @enderror
-    @endif
-
-    @if ($hint)
-        <p class="mt-1.5 text-xs text-content-muted">{{ $hint }}</p>
-    @endif
+    @include('zygma-ui::parts.pie', ['pieza' => $pieza, 'hint' => $hint])
 </div>

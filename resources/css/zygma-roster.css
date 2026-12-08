@@ -111,12 +111,12 @@
     /* El teclado entra por el radio, que está escondido a la vista pero no
        para el foco: el anillo se pinta sobre la fila, que es lo que se ve. */
     .zygma-roster-fila:has(:focus-visible) {
-        outline: 2px solid var(--ui-primary-500, #e85002);
+        outline: 2px solid var(--ui-primary-500, #c44000);
         outline-offset: -2px;
     }
 
     .zygma-roster-fila:has(:checked) {
-        background-color: color-mix(in oklch, var(--ui-primary-500, #e85002) 10%, transparent);
+        background-color: color-mix(in oklch, var(--ui-primary-500, #c44000) 10%, transparent);
     }
 
     /* El filete de la izquierda es lo que distingue «elegido» de «el ratón
@@ -127,7 +127,7 @@
         inset-block: 0;
         inset-inline-start: 0;
         width: 2px;
-        background-color: var(--ui-primary-500, #e85002);
+        background-color: var(--ui-primary-500, #c44000);
     }
 
 

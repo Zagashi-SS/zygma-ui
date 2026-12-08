@@ -40,9 +40,14 @@ final class Color
         return $value === '' || preg_match('/[;{}<>"\'\\\\]|url\s*\(|\/\*|expression\s*\(/i', $value) ? null : $value;
     }
 
-    /** Si sobre este color el texto debe ir claro. */
-    public static function wantsLightText(string $hex): bool
+    /**
+     * Si sobre este color el texto debe ir claro. Solo sabe leer un hex: con
+     * `var()`, `oklch()` o un nombre supone un fondo de marca, oscuro, y el
+     * texto claro. Para un fondo claro que no sea hex, `tone="dark"`.
+     */
+    public static function wantsLightText(string $color): bool
     {
-        return self::luminance($hex) <= 0.4;
+        return ! preg_match('/^#?(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', trim($color))
+            || self::luminance($color) <= 0.4;
     }
 }

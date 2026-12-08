@@ -13,9 +13,7 @@
     'label' => null,
 ])
 
-@once('zygma-ui-group-styles')
-<style>{!! app('zygma-ui.group-styles') !!}</style>
-@endonce
+@include('zygma-ui::parts.hojas.group')
 
 <div
     {{ $attributes->class(['zygma-group', $size === 'md' ? 'zygma-group-md' : 'zygma-group-sm']) }}

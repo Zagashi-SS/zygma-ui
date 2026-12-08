@@ -12,7 +12,7 @@
 
 /* Cada sección después de la primera, con su filete: separa grupos sin cajas. */
 .zygma-rail-seccion + .zygma-rail-seccion {
-  border-top: 1px solid var(--ui-line);
+  border-top: 1px solid var(--ui-line, #d4d2cf);
 }
 
 /* La franja del encabezado: el mismo fondo que la cabecera de una tabla y su filete debajo. */
@@ -22,11 +22,11 @@
   gap: 0.5rem;
   width: 100%;
   padding: 0.625rem 0.75rem;
-  background-color: var(--ui-panel-alt);
-  border-bottom: 1px solid var(--ui-line);
+  background-color: var(--ui-panel-alt, #e6e4e1);
+  border-bottom: 1px solid var(--ui-line, #d4d2cf);
   font-size: 0.8125rem;
   font-weight: 500;
-  color: var(--ui-content);
+  color: var(--ui-content, #1c1b1a);
 }
 
 .zygma-rail-titulo svg {
@@ -58,7 +58,7 @@
   border-right: 2px solid transparent;
   font-size: 0.8125rem;
   text-align: left;
-  color: var(--ui-content-muted);
+  color: var(--ui-content-muted, #4b4a48);
   cursor: pointer;
   transition:
     background-color 120ms,
@@ -67,41 +67,41 @@
 
 /* El hover no es `panel-alt`: ese es el fondo del encabezado de arriba, y el ítem lo igualaría en vez de subir. */
 .zygma-rail-opcion:hover {
-  background-color: color-mix(in oklab, var(--ui-panel-alt) 92%, var(--ui-content));
-  color: var(--ui-content);
+  background-color: color-mix(in oklab, var(--ui-panel-alt, #e6e4e1) 92%, var(--ui-content, #1c1b1a));
+  color: var(--ui-content, #1c1b1a);
 }
 
 .zygma-rail-opcion:focus-visible {
-  outline: 2px solid var(--color-primary-500, var(--ui-primary-500));
+  outline: 2px solid var(--color-primary-500, var(--ui-primary-500, #c44000));
   outline-offset: -2px;
 }
 
 .zygma-rail-opcion-vacia {
-  color: var(--ui-content-subtle);
+  color: var(--ui-content-subtle, #666462);
 }
 
 .zygma-rail-opcion-puesta {
-  border-right-color: var(--color-primary-500, var(--ui-primary-500));
-  background-color: var(--color-primary-50, color-mix(in oklab, var(--ui-primary-500) 8%, transparent));
+  border-right-color: var(--color-primary-500, var(--ui-primary-500, #c44000));
+  background-color: var(--color-primary-50, color-mix(in oklab, var(--ui-primary-500, #c44000) 8%, transparent));
   font-weight: 500;
-  color: var(--color-primary-600, var(--ui-primary-500));
+  color: var(--color-primary-600, var(--ui-primary-500, #c44000));
 }
 
 .zygma-rail-opcion-puesta:hover {
-  background-color: var(--color-primary-100, color-mix(in oklab, var(--ui-primary-500) 14%, transparent));
-  color: var(--color-primary-600, var(--ui-primary-500));
+  background-color: var(--color-primary-100, color-mix(in oklab, var(--ui-primary-500, #c44000) 14%, transparent));
+  color: var(--color-primary-600, var(--ui-primary-500, #c44000));
 }
 
 :where(.dark) .zygma-rail-opcion-puesta {
-  border-right-color: var(--color-primary-400, var(--ui-primary-500));
-  background-color: color-mix(in oklab, var(--color-primary-950, var(--ui-primary-500)) 50%, transparent);
-  color: var(--color-primary-400, var(--ui-primary-500));
+  border-right-color: var(--color-primary-400, var(--ui-primary-500, #c44000));
+  background-color: color-mix(in oklab, var(--color-primary-950, var(--ui-primary-500, #c44000)) 50%, transparent);
+  color: var(--color-primary-400, var(--ui-primary-500, #c44000));
 }
 
 /* El color otra vez: `:where` no suma especificidad, y sin él ganaría el del hover claro. */
 :where(.dark) .zygma-rail-opcion-puesta:hover {
-  background-color: color-mix(in oklab, var(--color-primary-950, var(--ui-primary-500)) 70%, transparent);
-  color: var(--color-primary-400, var(--ui-primary-500));
+  background-color: color-mix(in oklab, var(--color-primary-950, var(--ui-primary-500, #c44000)) 70%, transparent);
+  color: var(--color-primary-400, var(--ui-primary-500, #c44000));
 }
 
 /* La cuenta sigue el color de su fila, un punto más tenue. */

@@ -10,7 +10,7 @@
 
     Sin `glow` no lleva hoja: todo lo que hace son utilidades. La hoja sólo
     se inyecta con la luz de cabecera, así que un panel de lista o de tabla
-    —casi todos— no paga un `@once` que no usa.
+    —casi todos— no paga una hoja que no usa.
 
     Se llama `panel` y no `card` porque `<x-zygma-card>` es una tarjeta bancaria
     —con su chip, su banda y su geometría ISO— y son cosas distintas. El nombre
@@ -27,6 +27,9 @@
     'glow' => null,
     // El color de la luz, cualquier color CSS. Sin él, el acento.
     'tint' => null,
+    // El nivel del título de `title`. Lo decide quien lo pone: bajo un `<h1>`,
+    // un `<h3>` se saltaba uno.
+    'level' => 3,
 ])
 
 @php
@@ -38,23 +41,31 @@
     };
 
     $conCabecera = $title !== null || isset($header);
+    $nivel = 'h'.max(1, min(6, (int) $level));
+
+    // Va dentro de un `style`: un color con CSS de más se descarta (DUI-2, DUI-67).
+    $tint = \Zygma\Ui\Support\Color::css($tint);
 
     $luz = match ($glow) {
         true, 'dawn' => 'dawn',
         'corner', 'edge' => $glow,
         default => null,
     };
+
+    // Sin tinta no hay `style`: un `style=""` vacío era ruido en cada panel.
+    $marco = $attributes->class(['border border-line bg-panel', $radio, "zygma-panel-glow zygma-panel-{$luz}" => $luz !== null]);
+    if ($luz !== null && $tint !== null) {
+        $marco = $marco->style(["--zygma-panel-tinta: {$tint}"]);
+    }
 @endphp
 
-<div {{ $attributes->class(['border border-line bg-panel', $radio, "zygma-panel-glow zygma-panel-{$luz}" => $luz !== null])->style(["--zygma-panel-tinta: {$tint}" => $luz !== null && $tint !== null]) }}>
+<div {{ $marco }}>
     {{-- La hoja va dentro del marco y no antes: fuera serían dos elementos
          raíz, y un componente Livewire cuya vista sea sólo este panel
          reventaría. Un `<style>` no genera caja, así que tampoco cuenta como
          hijo de un `grid` o un `flex` que se monte sobre el panel. --}}
     @if ($luz)
-        @once
-            <style>{!! app('zygma-ui.panel-styles') !!}</style>
-        @endonce
+        @include('zygma-ui::parts.hojas.panel')
     @endif
 
     @if ($conCabecera)
@@ -62,7 +73,7 @@
             @isset($header)
                 {{ $header }}
             @else
-                <h3 class="text-sm font-semibold text-content">{{ $title }}</h3>
+                <{{ $nivel }} class="text-sm font-semibold text-content">{{ $title }}</{{ $nivel }}>
             @endisset
         </div>
     @endif

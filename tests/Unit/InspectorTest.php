@@ -90,13 +90,13 @@ class InspectorTest extends TestCase
         $filas = $this->marcado('<x-zygma-inspector.section title="Petición"><x-zygma-inspector.item label="IP" mono>172.18.0.15</x-zygma-inspector.item></x-zygma-inspector.section>');
         $celdas = $this->marcado('<x-zygma-inspector.section title="Persona" layout="cells"><x-zygma-inspector.item label="Correo" wide>ana@despacho.mx</x-zygma-inspector.item></x-zygma-inspector.section>');
 
-        $this->assertStringContainsString('grid-cols-[6.5rem_minmax(0,1fr)]', $filas);
+        $this->assertStringContainsString('grid-cols-[calc(var(--zygma-inspector-label,5rem)_+_var(--zygma-gutter,0.75rem)_+_0.75rem)_minmax(0,1fr)]', $filas);
         $this->assertMatchesRegularExpression('/<dd class="[^"]*font-mono[^"]*">172\.18\.0\.15<\/dd>/', $filas);
         $this->assertStringNotContainsString('col-span-2', $filas);
 
         $this->assertStringContainsString('<dl class="grid grid-cols-2', $celdas);
         $this->assertStringContainsString('col-span-2', $celdas);
-        $this->assertStringNotContainsString('grid-cols-[6.5rem_minmax(0,1fr)]', $celdas);
+        $this->assertStringNotContainsString('grid-cols-[calc(var(--zygma-inspector-label,5rem)_+_var(--zygma-gutter,0.75rem)_+_0.75rem)_minmax(0,1fr)]', $celdas);
     }
 
     /**
@@ -111,5 +111,26 @@ class InspectorTest extends TestCase
         $this->assertStringContainsString('[overflow-wrap:anywhere]', $html);
         $this->assertStringContainsString('<dl', $html);
         $this->assertStringNotContainsString('<table', $html);
+    }
+
+    /**
+     * La columna de los nombres mide lo que pida la sección más la sangría, y
+     * la sangría la pone quien la contiene: dentro de un slide a sangre, la de
+     * su cabecera. Una medida que no lo es no llega al `style`.
+     */
+    public function test_los_nombres_y_la_sangria_salen_de_la_seccion_y_su_contenedor(): void
+    {
+        $html = $this->marcado(<<<'BLADE'
+            <x-zygma-inspector.section title="Datos" label-width="6.5rem">
+                <x-zygma-inspector.item label="Código CLABE">072</x-zygma-inspector.item>
+            </x-zygma-inspector.section>
+            BLADE);
+
+        $this->assertMatchesRegularExpression('/<section[^>]*style="--zygma-inspector-label: 6.5rem"/', $html);
+        $this->assertStringContainsString('grid-cols-[calc(var(--zygma-inspector-label,5rem)_+_var(--zygma-gutter,0.75rem)_+_0.75rem)_minmax(0,1fr)]', $html);
+        $this->assertMatchesRegularExpression('/<header[^>]*px-\(--zygma-gutter,0.75rem\)/', $html);
+        $this->assertMatchesRegularExpression('/<dt[^>]*pl-\(--zygma-gutter,0.75rem\)/', $html);
+
+        $this->assertDoesNotMatchRegularExpression('/<section[^>]*style=/', $this->marcado('<x-zygma-inspector.section title="X" label-width="6rem;color:red" />'));
     }
 }

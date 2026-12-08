@@ -88,6 +88,7 @@
             ->values(),
         'text' => [
             'choose' => __('zygma-ui::date-filter.choose'),
+            'day' => __('zygma-ui::date-filter.day'),
             'days' => __('zygma-ui::date-filter.days'),
             'custom' => __('zygma-ui::date-filter.custom'),
             'otherDays' => __('zygma-ui::date-filter.other_days'),
@@ -99,8 +100,8 @@
     // antes de que Alpine inicialice el chip.
     $logica = <<<'JS'
     {
-        cfg: __CFG__,
-        valor: __CFG__.value,
+        cfg: cfg,
+        valor: cfg.value,
         menu: null,
         vista: 'lista',
         activo: 0,
@@ -124,15 +125,18 @@
         ancla(el) { return { getBoundingClientRect: () => el.getBoundingClientRect(), contextElement: el } },
 
         d(iso) { const [y, m, d] = iso.split('-').map(Number); return new Date(y, m - 1, d) },
-        iso(f) { return [f.getFullYear(), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
+        iso(f) { return [String(f.getFullYear()).padStart(4, '0'), String(f.getMonth() + 1).padStart(2, '0'), String(f.getDate()).padStart(2, '0')].join('-') },
         mas(iso, n) { const f = this.d(iso); f.setDate(f.getDate() + n); return this.iso(f) },
-        corta(iso) { return new Intl.DateTimeFormat(this.cfg.locale, { day: 'numeric', month: 'short' }).format(this.d(iso)).replace('.', '') },
+        // El año solo cuando no es el de hoy: «18 nov» este año, «18 nov 2025»
+        // otro. Y un rango entre años los dice los dos.
+        otroAño(...isos) { return isos.some((i) => i.slice(0, 4) !== this.cfg.today.slice(0, 4)) },
+        fecha(conAño) { return new Intl.DateTimeFormat(this.cfg.locale, { day: 'numeric', month: 'short', ...(conAño ? { year: 'numeric' } : {}) }) },
+        corta(iso) { return this.fecha(this.otroAño(iso)).format(this.d(iso)).replaceAll('.', '') },
         semanal(iso) { return new Intl.DateTimeFormat(this.cfg.locale, { weekday: 'short' }).format(this.d(iso)).replace('.', '') },
         rango(a, b) {
             if (a === b) return this.corta(a);
-            const fa = this.d(a), fb = this.d(b);
-            if (fa.getMonth() !== fb.getMonth() || fa.getFullYear() !== fb.getFullYear()) return this.corta(a) + ' – ' + this.corta(b);
-            return this.cfg.locale.startsWith('es') ? fa.getDate() + '–' + this.corta(b) : this.corta(a) + '–' + fb.getDate();
+            // `formatRange` junta lo que se repite en cada idioma: «5–9 oct».
+            return this.fecha(this.otroAño(a, b)).formatRange(this.d(a), this.d(b)).replaceAll('.', '');
         },
 
         armar(op, date, from = null, to = null, days = null) {
@@ -172,7 +176,8 @@
                 last_month: () => this.armar('between', null, finPasado.slice(0, 8) + '01', finPasado),
                 last_30_days: () => this.armar('last', null, null, null, 30),
                 tomorrow: () => this.armar('on', this.mas(hoy, 1)),
-                this_weekend: () => this.armar('on', this.mas(hoy, (5 - lunes + 7) % 7 || 7)),
+                // El sábado de este fin de semana: el que viene, o el que está en curso.
+                this_weekend: () => this.armar('on', this.mas(hoy, 5 - lunes)),
                 next_week: () => this.armar('on', this.mas(hoy, 7 - lunes)),
                 in_2_weeks: () => this.armar('on', this.mas(hoy, 14)),
                 in_4_weeks: () => this.armar('on', this.mas(hoy, 28)),
@@ -193,7 +198,7 @@
         get textoValor() {
             const v = this.v;
             if (! v) return '';
-            if (v.op === 'last') return this.cfg.text.days.replace(':n', v.days);
+            if (v.op === 'last') return (v.days === 1 ? this.cfg.text.day : this.cfg.text.days).replace(':n', v.days);
             if (v.op === 'between') return this.rango(v.from, v.to);
             return v.date ? this.corta(v.date) : this.cfg.text.choose;
         },
@@ -228,6 +233,19 @@
             if (devolver && menu) this.$nextTick(() => this.$refs[menu === 'op' ? 'botonOp' : 'botonValor']?.focus());
         },
 
+        // Tab en la última parada de la vista del calendario —o Mayús+Tab en
+        // la primera— vuelve al disparador y cierra (DUI-63): el panel vive al
+        // final del `body`, y desde ahí el foco salía de la página con el
+        // panel abierto. Tab no se previene: sigue su camino desde el
+        // disparador. Mayús+Tab sí, para quedarse en él.
+        tabFuera(e, disparador) {
+            const paradas = [...this.$refs.panel.querySelectorAll('input, button, [tabindex="0"]')].filter((el) => ! el.disabled && el.offsetParent !== null);
+            if (e.target !== (e.shiftKey ? paradas[0] : paradas.at(-1))) return;
+            if (e.shiftKey) e.preventDefault();
+            disparador?.focus();
+            this.cerrar(false);
+        },
+
         cambiarOp(op) {
             const v = this.v ?? {};
             const base = v.date ?? v.from ?? v.to ?? null;
@@ -257,20 +275,21 @@
             const a = v.date ?? v.from ?? hoy, b = v.to ?? v.date ?? hoy;
             this.borrador = { op, a, b, rango: [a, b], days: v.days ?? 30 };
             this.vista = 'personal';
-            // El calendario se enfoca solo, con `autofocus`; aquí solo el
-            // campo de los días.
-            this.$nextTick(() => this.$refs.personal?.querySelector('input')?.focus());
+            // El foco lo pone el propio formulario al montarse (su `x-init`):
+            // en el tick siguiente todavía no existe.
         },
 
         aplicarPersonal() {
             const op = this.opPanel ?? 'on', b = this.borrador;
-            if (op === 'last') this.valor = this.armar('last', null, null, null, Math.max(1, Number(b.days) || 1));
+            if (op === 'last') this.valor = this.armar('last', null, null, null, Math.min(3650, Math.max(1, Math.trunc(Number(b.days)) || 1)));
             else if (op === 'between') this.valor = this.armar('between', null, b.rango[0], b.rango[1] ?? b.rango[0]);
             else this.valor = this.armar(op, b.a);
             this.cerrar();
         },
 
         teclas(e) {
+            // Enter a media composición (IME) lo confirma el compositor, no elige.
+            if (e.isComposing || e.keyCode === 229) return;
             const n = this.opciones.length;
             const acciones = {
                 ArrowDown: () => this.activo = (this.activo + 1) % n,
@@ -281,7 +300,9 @@
                 ' ': () => this.elegir(this.activo),
                 Escape: () => this.cerrar(),
             };
-            if (e.key === 'Tab') { this.cerrar(false); return }
+            // Al disparador antes de que el navegador mueva el foco: la lista
+            // vive al final del `body`, y desde ahí el Tab salía de la página.
+            if (e.key === 'Tab') { this.$refs[this.menu === 'op' ? 'botonOp' : 'botonValor']?.focus(); this.cerrar(false); return }
             if (acciones[e.key]) { e.preventDefault(); acciones[e.key]() }
         },
 
@@ -301,7 +322,12 @@
     }
     JS;
 
-    $estado = str_replace('__CFG__', json_encode($config, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $logica);
+    // La configuración viaja en un `<script>` hijo y no en el `x-data`
+    // (DUI-56): si el `x-data` cambia entre renders, Alpine reinicia el
+    // componente y vacía el dato.
+    $estado = \Zygma\Ui\Support\ConfigEnScript::xData($logica);
+    $base = \Zygma\Ui\Support\Campo::de($attributes, 'zygma-date-filter')->id;
+    $lista = $base.'-lista';
 
     $mini = $size === 'xs';
     // El alto, el radio, el texto y el relleno del chip: los de una barra de
@@ -314,7 +340,9 @@
 
 <div
     {{ $attributes->except('class') }}
+    role="group"
     x-data="{{ $estado }}"
+    x-init="{{ \Zygma\Ui\Support\ConfigEnScript::RELEER }}"
     x-modelable="valor"
     x-id="['zygma-date-filter-opcion']"
     x-on:click.outside="menu && ! $refs.panel?.contains($event.target) && cerrar(false)"
@@ -328,7 +356,9 @@
     >
     <div x-ref="contenido" class="inline-flex w-max shrink-0 whitespace-nowrap">
     <div x-show="v" class="inline-flex {{ $altoChip }} items-stretch divide-x divide-line overflow-hidden {{ $radio }} border border-line bg-panel {{ $texto }}">
-        <span class="inline-flex items-center gap-1.5 {{ $px }} font-medium text-content">
+        {{-- Cada botón se nombra con el campo delante —«Vence es el 18 ago»—:
+             «es el» y «18 ago» sueltos no dicen de qué son (DUI-63). --}}
+        <span id="{{ $base }}-campo" class="inline-flex items-center gap-1.5 {{ $px }} font-medium text-content">
             <svg class="size-3.5 {{ $icono }} text-content-subtle" viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="M8 13h.01"/><path d="M12 13h.01"/><path d="M16 13h.01"/><path d="M8 17h.01"/><path d="M12 17h.01"/><path d="M16 17h.01"/></svg>
             {{ $label ?? __('zygma-ui::date-filter.field') }}
         </span>
@@ -336,6 +366,9 @@
         <button
             type="button"
             x-ref="botonOp"
+            id="{{ $base }}-op"
+            aria-labelledby="{{ $base }}-campo {{ $base }}-op"
+            aria-controls="{{ $lista }}"
             x-on:click="menu === 'op' ? cerrar() : abrir('op')"
             x-on:keydown.arrow-down.prevent="abrir('op')"
             aria-haspopup="listbox"
@@ -347,6 +380,9 @@
         <button
             type="button"
             x-ref="botonValor"
+            id="{{ $base }}-valor"
+            aria-labelledby="{{ $base }}-campo {{ $base }}-op {{ $base }}-valor"
+            aria-controls="{{ $lista }}"
             x-on:click="menu === 'valor' ? cerrar() : abrir('valor')"
             x-on:keydown.arrow-down.prevent="abrir('valor')"
             aria-haspopup="listbox"
@@ -398,6 +434,8 @@
             <div
                 x-ref="lista"
                 role="listbox"
+                id="{{ $lista }}"
+                aria-label="{{ $label ?? __('zygma-ui::date-filter.field') }}"
                 tabindex="-1"
                 x-bind:aria-activedescendant="$id('zygma-date-filter-opcion') + '-' + activo"
                 x-on:keydown="teclas($event)"
@@ -429,14 +467,21 @@
         <template x-if="vista === 'personal'">
             <form
                 x-ref="personal"
+                {{-- El campo de los días, o el día elegido del calendario. El
+                     `autofocus` de este no alcanza dentro del panel, y el primer
+                     `input` era la sección «dd», que en el celular abre el
+                     teclado encima del calendario. Y solo si el foco no está ya
+                     dentro: quien empezó a escribir la fecha lo perdería. --}}
+                x-init="$nextTick(() => $el.contains(document.activeElement) || ($el.querySelector('input[type=number]') ?? $el.querySelector('[data-dia][tabindex=\'0\']'))?.focus())"
                 x-on:submit.prevent="aplicarPersonal()"
                 x-on:keydown.escape.stop.prevent="cerrar()"
+                x-on:keydown.tab="tabFuera($event, $refs[menu === 'op' ? 'botonOp' : 'botonValor'])"
                 class="space-y-2 p-1.5"
             >
                 <template x-if="opPanel === 'last'">
                     <label class="block space-y-1 text-xs font-medium text-content-subtle">
                         <span>{{ __('zygma-ui::date-filter.days_label') }}</span>
-                        <input type="number" min="1" x-model.number="borrador.days" class="{{ $campo }}">
+                        <input type="number" min="1" max="3650" step="1" x-model.number="borrador.days" class="{{ $campo }}">
                     </label>
                 </template>
 
@@ -460,4 +505,6 @@
         </template>
     </div>
     </template>
+
+    {{ \Zygma\Ui\Support\ConfigEnScript::script($config) }}
 </div>

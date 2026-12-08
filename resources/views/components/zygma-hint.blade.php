@@ -9,9 +9,9 @@
     El icono entra por el slot `icon`. Sin él sale una cita, incrustada y no
     por `@svg`, porque el paquete no obliga a instalar un set de iconos.
 --}}
-@once
+@assets
 <style>{!! app('zygma-ui.hint-styles') !!}</style>
-@endonce
+@endassets
 
 <div {{ $attributes->class('zygma-hint') }}>
     <span class="zygma-hint-icono" aria-hidden="true">

@@ -20,6 +20,12 @@ class PassTest extends TestCase
         return Blade::render($blade);
     }
 
+    /** Lo pintado, sin el nombre accesible, que repite los datos. */
+    private function pintado(string $html): string
+    {
+        return (string) preg_replace('/ aria-label="[^"]*"/', '', $html);
+    }
+
     private function pass(string $style, string $extra = ''): string
     {
         return $this->render("<x-zygma-pass style=\"$style\" brand=\"Zygma\" name=\"Keshav\" role=\"Developer\" tier=\"Founding member\" since=\"2026\" id=\"3987 1634 951\" qr=\"https://example.test\" $extra />");
@@ -95,7 +101,7 @@ class PassTest extends TestCase
         $conNumero = Blade::render('<x-zygma-pass style="mirror" name="Arturo" role="Miembro" since="2026" id="DC-0421" />');
         $this->assertStringContainsString('<span class="shrink-0 uppercase">DC-0421</span>', $conNumero);
         $this->assertStringContainsString('>Miembro · 2026</p>', $conNumero);
-        $this->assertStringNotContainsString($desde, $conNumero);
+        $this->assertStringNotContainsString($desde, $this->pintado($conNumero));
     }
 
     public function test_texturas_y_shader_van_una_sola_vez_por_pagina(): void
@@ -131,7 +137,7 @@ class PassTest extends TestCase
         $this->assertStringContainsString('VIP 2026', $this->pass('access', 'caption="VIP 2026"'));
         $this->assertStringNotContainsString('Access card', $this->pass('access', 'caption="VIP 2026"'));
         // Noir no tiene rótulo propio: arriba a la derecha va el nivel.
-        $this->assertSame(1, substr_count($this->pass('noir'), 'Founding member'));
+        $this->assertSame(1, substr_count($this->pintado($this->pass('noir')), 'Founding member'));
     }
 
     public function test_forge_y_mirror_muestran_el_emisor_o_la_marca(): void
@@ -181,5 +187,26 @@ class PassTest extends TestCase
     {
         $this->assertStringContainsString('zygma-mat-linen', $this->pass('aurora', 'material="linen"'));
         $this->assertStringContainsString('zygma-mat-linen', Blade::render('<x-zygma-card finish="linen" />'));
+    }
+
+    /**
+     * Con `role="img"` los hijos no se exponen: el nombre accesible lleva
+     * todo lo que el pase pinta, también lo que dice el QR.
+     */
+    public function test_el_nombre_accesible_lleva_todo_lo_que_se_pinta(): void
+    {
+        preg_match('/role="img"\s+aria-label="([^"]*)"/', $this->pass('access'), $m);
+
+        foreach (['Zygma', 'Keshav', 'Developer', 'Founding member', '2026', '3987 1634 951', 'https://example.test'] as $dato) {
+            $this->assertStringContainsString($dato, $m[1] ?? '');
+        }
+    }
+
+    public function test_el_reverso_sin_marca_no_es_una_imagen_sin_nombre(): void
+    {
+        $html = $this->render('<x-zygma-pass.back />');
+
+        $this->assertStringNotContainsString('role="img"', $html);
+        $this->assertStringNotContainsString('aria-label=""', $html);
     }
 }

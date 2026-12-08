@@ -22,9 +22,9 @@
         width: fit-content;
         max-width: 100%;
         margin-inline: auto;
-        border: 1px solid color-mix(in oklab, var(--ui-primary-500, #e85002) 30%, var(--ui-line, #e7e3df));
+        border: 1px solid color-mix(in oklab, var(--ui-primary-500, #c44000) 30%, var(--ui-line, #e7e3df));
         border-radius: 0.625rem;
-        background: color-mix(in oklab, var(--ui-primary-500, #e85002) 4%, var(--ui-panel, #ffffff));
+        background: color-mix(in oklab, var(--ui-primary-500, #c44000) 4%, var(--ui-panel, #ffffff));
         padding: 0.5rem 0.875rem;
         font-size: 0.875rem;
         line-height: 1.45;
@@ -38,7 +38,7 @@
         display: flex;
         flex: none;
         margin-top: 0.125rem;
-        color: var(--ui-primary-500, #e85002);
+        color: var(--ui-primary-500, #c44000);
     }
 
     .zygma-hint-icono svg {

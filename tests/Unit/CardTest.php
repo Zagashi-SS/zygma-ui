@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Zygma\Ui\Tests\Unit;
 
+use Zygma\Ui\Support\Color;
 use Zygma\Ui\Tests\TestCase;
 use Illuminate\Support\Facades\Blade;
 
@@ -94,5 +95,78 @@ class CardTest extends TestCase
     public function test_la_tipografia_se_puede_temizar(): void
     {
         $this->assertStringContainsString('font-family: Outfit, sans-serif;', $this->render('<x-zygma-card font="Outfit, sans-serif" />'));
+    }
+
+    /**
+     * Con `role="img"` los hijos no se exponen: el nombre accesible lleva
+     * todo lo que la tarjeta pinta.
+     */
+    public function test_el_nombre_accesible_lleva_todo_lo_que_se_pinta(): void
+    {
+        $frente = $this->render('<x-zygma-card bank="BBVA" last4="4821" holder="Ana Torres" expires="12/28" network="Visa" />');
+        $reverso = $this->render('<x-zygma-card.back bank="BBVA" issuer="bbva.mx" />');
+
+        preg_match('/role="img"\s+aria-label="([^"]*)"/', $frente, $f);
+        preg_match('/role="img"\s+aria-label="([^"]*)"/', $reverso, $r);
+
+        foreach (['BBVA', 'Visa', '4821', 'Ana Torres', '12/28'] as $dato) {
+            $this->assertStringContainsString($dato, $f[1] ?? '');
+        }
+        $this->assertStringContainsString('bbva.mx', $r[1] ?? '');
+    }
+
+    /**
+     * Sin nada que decir no hay imagen: un `role="img"` sin nombre es un
+     * hueco que el lector anuncia vacío.
+     */
+    public function test_sin_datos_no_hay_imagen_sin_nombre(): void
+    {
+        foreach (['<x-zygma-card bank="" last4="" />', '<x-zygma-card.back />'] as $blade) {
+            $html = $this->render($blade);
+
+            $this->assertStringNotContainsString('role="img"', $html, $blade);
+            $this->assertDoesNotMatchRegularExpression('/aria-label="[\s·]*"/u', $html, $blade);
+        }
+    }
+
+    /**
+     * El id de los degradados del chip sale de los datos: la misma tarjeta da
+     * el mismo HTML en cada render, que es lo que Livewire compara.
+     */
+    public function test_el_id_del_chip_es_estable_y_distinto_por_tarjeta(): void
+    {
+        $id = fn (string $html): string => preg_match('/id="(zygma-chip-[a-z0-9]+)-edge"/', $html, $m) ? $m[1] : '';
+
+        $una = $id($this->render('<x-zygma-card bank="BBVA" last4="4821" />'));
+
+        $this->assertNotSame('', $una);
+        $this->assertSame($una, $id($this->render('<x-zygma-card bank="BBVA" last4="4821" />')));
+        $this->assertNotSame($una, $id($this->render('<x-zygma-card bank="BBVA" last4="1234" />')));
+    }
+
+    /**
+     * La luminancia solo se lee de un hex. Con `var()`, `oklch()` o un nombre
+     * el texto va claro sin medir nada, y sin el aviso de PHP por convertir
+     * letras que no son hex; para un fondo claro está `tone="dark"`.
+     */
+    public function test_un_color_que_no_es_hex_no_se_mide(): void
+    {
+        $avisos = [];
+        set_error_handler(function (int $nivel, string $mensaje) use (&$avisos): bool {
+            $avisos[] = $mensaje;
+
+            return true;
+        });
+
+        try {
+            $claros = array_map(Color::wantsLightText(...), ['var(--ui-primary-500)', 'oklch(0.95 0.05 100)', 'white']);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame([true, true, true], $claros);
+        $this->assertSame([], $avisos);
+        $this->assertFalse(Color::wantsLightText('#fff'));
+        $this->assertFalse(Color::wantsLightText('#ffffff80'));
     }
 }
