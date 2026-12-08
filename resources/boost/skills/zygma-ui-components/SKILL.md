@@ -38,34 +38,12 @@ Lo que sigue es lo que ese bloque **no** dice.
 
 ## Instalación en un proyecto nuevo
 
-Tres pasos. El proveedor se registra solo y no hay nada que importar en Vite
-—cada componente manda su CSS y su JS con `@assets`, que Livewire sube al `<head>`—, pero los tres de abajo
-sí hacen falta, y los dos últimos fallan de una forma que no se parece a su
-causa.
+`composer require zygma/ui`. Pide PHP 8.5, Laravel 13 y Livewire 4. El
+proveedor se registra solo y no hay nada que importar en Vite —cada componente
+manda su CSS y su JS con `@assets`, que Livewire sube al `<head>`—, pero dos
+cosas sí hacen falta, y fallan de una forma que no se parece a su causa.
 
-**1 · Composer.** Mientras el paquete se consuma por ruta, el repositorio va
-en `composer.json` con `"type": "path"` y `"symlink": true`, y luego
-`composer require zygma/ui:@dev`.
-
-**2 · El montaje, si el proyecto corre en DDEV.** DDEV monta solo el
-directorio del proyecto, así que el repositorio hermano no existe dentro del
-contenedor y Composer aborta con *«The `url` supplied for the path repository
-does not exist»*. Hace falta `.ddev/docker-compose.zygma-ui.yaml`:
-
-```yaml
-services:
-  web:
-    volumes:
-      - "../../zygma-ui:/var/www/zygma-ui"
-```
-
-Va a `/var/www/zygma-ui` para que `../zygma-ui` resuelva igual dentro del
-contenedor que fuera. Docker resuelve ese origen desde `.ddev/`, no desde la
-raíz del proyecto — de ahí los dos niveles. Si la ruta está mal, Docker no
-falla: crea un directorio vacío y Composer dice que el paquete no se encuentra
-en ninguna versión.
-
-**3 · El escaneo de Tailwind**, en `resources/css/app.css`:
+**El escaneo de Tailwind**, en `resources/css/app.css`:
 
 ```css
 @source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
@@ -75,11 +53,10 @@ en ninguna versión.
 esta línea los componentes salen sin estilo. Para comprobar que surte efecto,
 **compara el tamaño del CSS compilado, no busques una clase concreta**: la
 aplicación usa muchas de las mismas utilidades y aparecen con línea o sin
-ella.
+ella. Al subir de versión, **recompila el CSS de la aplicación**: las clases de
+un componente nuevo no existen en el CSS que ya estaba compilado.
 
-Y al subir de versión el paquete, **recompila el CSS de la aplicación**
-(`bun run build`): las clases de un componente nuevo no existen en el CSS que
-ya estaba compilado, y el componente sale sin estilo aunque el `@source` esté.
+**El tema**, que es la sección siguiente.
 
 ## El contrato con el tema
 

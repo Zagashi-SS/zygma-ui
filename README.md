@@ -12,59 +12,27 @@ mientras `x-zygma-` va ocupando su sitio.
 
 ## Instalación
 
-Mientras el paquete no se publique, se consume por ruta desde el repositorio
-hermano. Son tres pasos, y saltarse cualquiera de los dos últimos falla de una
-forma que no se parece a su causa.
-
-**1 · El repositorio, en `composer.json`:**
-
-```json
-"repositories": [
-    { "type": "path", "url": "../zygma-ui", "options": { "symlink": true } }
-]
-```
-
-**2 · El montaje del contenedor, si el proyecto corre en DDEV.** DDEV monta
-solo el directorio del proyecto, así que el hermano no existe dentro del
-contenedor y Composer aborta antes de instalar nada:
-
-```
-The `url` supplied for the path (../zygma-ui) repository does not exist
-```
-
-En `.ddev/docker-compose.zygma-ui.yaml`:
-
-```yaml
-services:
-  web:
-    volumes:
-      - "../../zygma-ui:/var/www/zygma-ui"
-```
-
-Va a `/var/www/zygma-ui` a propósito: el proyecto vive en `/var/www/html`, así
-que `../zygma-ui` resuelve igual dentro que fuera y el `composer.json` sirve
-para los dos. **Docker resuelve el origen desde este archivo, o sea desde
-`.ddev/`** — de ahí los dos niveles. Si te equivocas, Docker no falla: crea un
-directorio vacío y Composer dice que el paquete no se encuentra en ninguna
-versión.
-
 ```bash
-composer require zygma/ui:@dev
+composer require zygma/ui
 ```
 
-El proveedor se registra solo, y el symlink hace que editar el paquete se vea
-al instante sin reinstalar nada.
+Pide PHP 8.5, Laravel 13 y Livewire 4. El proveedor se registra solo y no hay
+nada que importar en Vite. Hacen falta dos cosas más, y las dos fallan sin
+avisar:
 
-**3 · El escaneo de Tailwind**, en `resources/css/app.css`:
+**El escaneo de Tailwind**, en `resources/css/app.css`:
 
 ```css
 @source '../../vendor/zygma/ui/resources/views/**/*.blade.php';
 ```
 
 Sin esa línea las utilidades que usan los componentes no se generan y todo
-sale sin estilo. **No lo compruebes buscando una clase suelta en el bundle**:
-la aplicación usa muchas de las mismas y aparecen igual. Lo que lo distingue
-es el tamaño — en el sandbox, 811 bytes de diferencia.
+sale sin estilo. Al subir de versión, recompila el CSS de la aplicación: las
+clases de un componente nuevo no están en el CSS que ya estaba compilado.
+
+**El tema.** Ningún componente trae paleta: leen los tokens `--ui-*` y los
+nombres de color de Tailwind de la aplicación. Está en «Lo que el paquete le
+pide al tema», más abajo.
 
 ## Convención
 

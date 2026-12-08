@@ -2,7 +2,7 @@
     "name": "zygma/ui",
     "description": "Native Blade UI components for the TALL stack, by Zygma. They replace TallStackUI.",
     "type": "library",
-    "license": "proprietary",
+    "license": "MIT",
     "require": {
         "php": "^8.5",
         "giggsey/libphonenumber-for-php-lite": "^9.0",
