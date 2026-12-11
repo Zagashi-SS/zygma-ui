@@ -56,10 +56,14 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | `<x-zygma-card.back>` | Reverso de la bancaria: banda magnética y quién la emite                                                   |
 | `<x-zygma-pass.back>` | Reverso del pase: la marca al centro sobre el mismo material                                               |
 | `<x-zygma-scene>`     | Escenario 3D en CSS: anverso, reverso, canto con grosor, giro y reflejo                                    |
-| `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos, con `size="sm"` mide 32 px                                     |
+| `<x-zygma-input>`     | Campo de texto con su rótulo, su error y su pista; con `rows` un área, con `money` guarda centavos, con `size="sm"` mide 32 px; la contraseña, con `generate` y `copy`, se genera y se copia |
 | `<x-zygma-number>`    | Un número ya decidido: entero, decimal o porcentaje. Enseña «1,250.5» y por `wire:model` viaja el número, o null |
 | `<x-zygma-phone>`     | Un teléfono con su lada: bandera y código al principio y la máscara de su país, de cualquier país. Viaja como `+525512345678` y se valida con `Rules\Telefono` |
+| `<x-zygma-curp>`, `<x-zygma-rfc>`, `<x-zygma-nss>` | Las claves de México: en mayúsculas y sin espacios, con contador, la pista que descifra la CURP y el mismo veredicto que `Rules\Curp`, `Rules\Rfc` y `Rules\Nss` (forma, fecha y dígito verificador) |
+| `<x-zygma-address>`   | Un domicilio de México que parte del código postal: llena estado y municipio, ofrece las colonias del CP, con `suggest-using` busca la dirección y con `map-key` pone un mapa de Google con el pin en los dos sentidos (`geocode-using`, `reverse-using`). Viaja como arreglo y se valida con `Rules\Domicilio::reglas()`; la fuente de CP la enlaza la aplicación (`Contracts\CodigosPostales`) |
 | `<x-zygma-country>`   | Elegir un país entre los 249 de ISO, con su bandera, búsqueda y Latinoamérica primero. Viaja el código: `MX` |
+| `<x-zygma-file>`      | Un documento que se sube con Livewire: la caja donde se hace clic o se suelta, su avance con cancelar, el error con reintentar y, ya subido, verlo, reemplazarlo y quitarlo con confirmación. El guardado llega por `url`, `filename` y `filesize` |
+| `<x-zygma-photo>`     | La foto de perfil: la cara con «Cambiar foto» y «Quitar», y un editor para encuadrarla —mover, acercar, girar—. Sube el recorte, cuadrado y ya de su tamaño; redonda o cuadrada con `shape` |
 | `<x-zygma-date>`      | La fecha de un formulario, en vez de `type="date"`: se teclea por secciones o se elige en el mes, con su rótulo, su error y su pista. El día en ISO viaja por `wire:model` |
 | `<x-zygma-date-filter>` | Filtro de fecha como chip: campo, operador y valor, con atajos por prop. El rango `from`/`to` en ISO viaja por `wire:model` |
 | `<x-zygma-day-picker>` | Un solo día en una pieza: ‹ día ›, corto o largo y de ancho fijo, con `min`/`max` y un panel con Hoy, Ayer y otro día. El día en ISO viaja por `wire:model` |
@@ -67,7 +71,7 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | `<x-zygma-fold>`      | El mismo catálogo sin flotar: la lista se abre dentro del padre, con alto fijo por `rows`                  |
 | `<x-zygma-avatar>`    | La cara de alguien: retrato, logotipo, icono o la inicial. Redonda para personas, cuadrada para marcas       |
 | `<x-zygma-roster>`    | Elegir de una lista con cara: retrato, nombre y la línea que lo sitúa. Radios nativos, con búsqueda y grupos |
-| `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones; con `sweep`, una vuelta de luz al abrirse |
+| `<x-zygma-dialog>`    | Diálogo modal: telón difuminado, distintivo por tono y pie de acciones; con `sweep`, una luz que nace al centro del borde y se abre hacia los lados al abrirse |
 | `<x-zygma-delete>`    | La confirmación de eliminar: el desenlace en el tono (para siempre o a la papelera), el registro con su forma, las viñetas y la palabra que habilita el botón |
 | `<x-zygma-slide>`     | Panel lateral: el diálogo anclado a un costado y a todo el alto, con el cuerpo desplazable por dentro; con `flush`, a sangre, para las secciones del inspector |
 | `<x-zygma-toast>`     | El aviso que confirma sin interrumpir: una pila arriba a la derecha, lanzada con el trait `Toasts` o con el evento `zygma-toast`, y sus recientes, que abre `<x-zygma-toast-trigger>` en la barra |
@@ -79,6 +83,7 @@ uso y haría más ruidosa la migración desde `<x-ts-...>`.
 | `<x-zygma-tile>`      | Distintivo de tono: icono centrado en una caja teñida por lo que significa, con halo y latido opcionales   |
 | `<x-zygma-badge>`     | Insignia junto a un dato: categórica, estado con punto o excepcional con fondo, e icono en lugar del punto |
 | `<x-zygma-switch>`    | Interruptor de un estado que se aplica al pulsar, o de un formulario con `wire:model`: riel y perilla con degradado, un rótulo por estado, `color` (ámbar, morado, cyan), `locked` con su motivo y `cell`, la celda entera de una hoja como botón de encendido |
+| `<x-zygma-choice>`    | La tarjeta de una opción: glifo en azulejo, título, pista y palomita, con el tinte del tono. Un sí o no sobre un checkbox o, con `value`, una de un grupo sobre un radio; `locked` con su motivo |
 | `<x-zygma-panel>`     | Panel de contenido: marco, con cabecera y pie opcionales. Sin relleno por defecto                          |
 | `<x-zygma-stat>`      | Un dato con su nombre: rótulo en versalitas, valor y nota opcional, con tono semántico                     |
 | `<x-zygma-progress>`  | El avance hacia un tope, de 0 a 100: barra en `xs`, `sm` y `md`, o anillo con la cifra al centro con `circle`; `tone` cuando la cifra significa algo |

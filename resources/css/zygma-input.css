@@ -332,3 +332,46 @@ div:has(> textarea.zygma-campo:read-only:not(:disabled, [role="combobox"])):not(
 .zygma-campo-clave:has(> .zygma-campo:read-only:not(:disabled)):not(.zygma-campo-invalid)::after {
     right: 2.5rem;
 }
+
+/* Con `generate` o `copy` el final lleva más de un botón. La vista dice
+   cuánto miden juntos en `--zygma-clave-fin` —es forma, no tema— y de ahí
+   salen el aire del campo y el sitio del aviso y del candado. Va en una clase
+   aparte para no tocar la contraseña de un solo botón, y después de sus
+   reglas para ganarles por orden con la misma especificidad. */
+.zygma-campo-clave-botones > .zygma-campo {
+    padding-inline-end: calc(var(--zygma-clave-fin, 2.25rem) + 0.25rem);
+}
+
+.zygma-campo-invalid.zygma-campo-clave-botones::after,
+.zygma-campo-clave-botones:has(> .zygma-campo:read-only:not(:disabled)):not(.zygma-campo-invalid)::after {
+    right: calc(var(--zygma-clave-fin, 2.25rem) + 0.25rem);
+}
+
+.zygma-campo-invalid.zygma-campo-clave-botones > .zygma-campo,
+.zygma-campo-clave-botones > .zygma-campo:read-only:not(:disabled) {
+    padding-inline-end: calc(var(--zygma-clave-fin, 2.25rem) + 1.75rem);
+}
+
+/* ── Las claves de México ──
+   El contador va al final del campo; con el aviso de error, a su izquierda,
+   y el campo deja aire para los dos. De solo lectura el final es del
+   candado y el contador no hace falta. */
+.zygma-campo-mx > .zygma-campo {
+    padding-inline-end: 3.75rem;
+}
+
+.zygma-campo-mx.zygma-campo-invalid > .zygma-campo {
+    padding-inline-end: 5.25rem;
+}
+
+.zygma-campo-mx > .zygma-mx-cuenta {
+    right: 0.75rem;
+}
+
+.zygma-campo-mx.zygma-campo-invalid > .zygma-mx-cuenta {
+    right: 2.25rem;
+}
+
+.zygma-campo-mx:has(> .zygma-campo:read-only:not(:disabled)) > .zygma-mx-cuenta {
+    display: none;
+}

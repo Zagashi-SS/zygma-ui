@@ -40,6 +40,12 @@ class UiServiceProvider extends ServiceProvider
         $this->app->singleton('zygma-ui.btn-styles', fn (): string => self::asset('css/zygma-btn.css'));
         $this->app->singleton('zygma-ui.money', fn (): string => self::asset('js/zygma-input.js'));
         $this->app->singleton('zygma-ui.input-styles', fn (): string => self::asset('css/zygma-input.css'));
+        $this->app->singleton('zygma-ui.password', fn (): string => self::asset('js/zygma-password.js'));
+        $this->app->singleton('zygma-ui.mx', fn (): string => self::asset('js/zygma-mx.js'));
+        $this->app->singleton('zygma-ui.address', fn (): string => self::asset('js/zygma-address.js'));
+        $this->app->singleton('zygma-ui.upload', fn (): string => self::asset('js/zygma-upload.js'));
+        $this->app->singleton('zygma-ui.file', fn (): string => self::asset('js/zygma-file.js'));
+        $this->app->singleton('zygma-ui.photo', fn (): string => self::asset('js/zygma-photo.js'));
         $this->app->singleton('zygma-ui.group-styles', fn (): string => self::asset('css/zygma-group.css'));
         $this->app->singleton('zygma-ui.stat-styles', fn (): string => self::asset('css/zygma-stat.css'));
         $this->app->singleton('zygma-ui.hint-styles', fn (): string => self::asset('css/zygma-hint.css'));

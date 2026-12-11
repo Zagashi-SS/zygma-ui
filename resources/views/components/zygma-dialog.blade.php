@@ -14,9 +14,9 @@
     'inline' => false,
     // El movimiento de su distintivo: beam, comet o lava. Ver el componente zygma-tile.
     'effect' => null,
-    // Una vuelta de luz del tono por el borde al abrirse, que se apaga sola:
-    // la de x-zygma-toast al aparecer. Para el diálogo que pide atención antes
-    // de una acción que no se deshace, como el de x-zygma-delete.
+    // Una luz del tono al abrirse: nace en el centro del borde de arriba, se
+    // abre hacia los dos lados y se apaga sola. Para el diálogo que pide
+    // atención antes de una acción que no se deshace, como el de x-zygma-delete.
     'sweep' => false,
 ])
 
@@ -82,7 +82,7 @@
                    shadow-[0_24px_64px_-16px_rgba(0,0,0,0.45)] backdrop-blur-md focus:outline-none
                    dark:shadow-[0_28px_72px_-18px_rgba(0,0,0,0.8)]"
         >
-            {{-- La vuelta de luz: el filete y su halo. Corre una vez cuando la
+            {{-- La luz al abrirse: el filete y su halo. Corre una vez cuando la
                  caja aparece; el borde de la caja corta lo que sobra. --}}
             @if ($sweep)
                 <span class="zygma-dialog-sweep-halo" aria-hidden="true"><span style="--zygma-dialog-tono: var(--ui-{{ $tone }})"></span></span>
