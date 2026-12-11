@@ -23,10 +23,27 @@
     (DUI-80): un botón al final para ver lo escrito, con `aria-pressed`, y
     un aviso mientras Bloq Mayús está activado. Sin prop nuevo: es la
     contraseña de siempre. Con prefijo o sufijo no lleva botón.
+
+    Esa contraseña admite dos botones más, a la izquierda del de ver. Con
+    `generate` uno escribe una al azar —12 caracteres, o los que diga el
+    prop—, la deja a la vista y la manda al dato enlazado; con `copy` otro
+    copia lo escrito. Son para el alta de un usuario, donde la contraseña la
+    pone quien administra y se la tiene que pasar a alguien.
+
+    Con `mx` es una clave de México —`curp`, `rfc` o `nss`—, lo que piden
+    x-zygma-curp, x-zygma-rfc y x-zygma-nss. Lo que se teclea o se pega queda en
+    mayúsculas y sin espacios ni guiones, un contador dice cuánto falta y,
+    al completar o al salir, el campo da el mismo veredicto que las reglas
+    `Rules\Curp`, `Rules\Rfc` y `Rules\Nss`. El valor es del control,
+    como en la contraseña: el `wire:model` se queda en el `<input>`.
 --}}
 @props([
     'label' => null,
     'hint' => null,
+    // El «?» junto al rótulo (x-zygma-tooltip), para lo que el campo quiere
+    // decir y no tiene que estar siempre a la vista. Lo que se lee para
+    // actuar va en `hint`.
+    'tooltip' => null,
     'id' => null,
     'required' => false,
     'type' => 'text',
@@ -65,6 +82,22 @@
     // izquierda, como la lupa de un buscador. Como en la insignia, sin `svg()`
     // en la aplicación el nombre se ignora. No va con prefijo ni con `rows`.
     'icon' => null,
+    // Con `type="password"`: un botón que escribe una contraseña al azar, la
+    // enseña y la manda al dato. `generate` a secas son 12 caracteres;
+    // `generate="16"`, los que diga. Sin los que se confunden (0 y O, 1 y l).
+    'generate' => false,
+    // Con `type="password"`: un botón que copia lo escrito.
+    'copy' => false,
+    // Una clave de México: 'curp', 'rfc' o 'nss'. Solo en el campo suelto,
+    // sin prefijo, sufijo ni contraseña.
+    'mx' => null,
+    // Con `mx="rfc"`: 'fisica' (13 caracteres) o 'moral' (12); sin él, las dos.
+    'mxKind' => null,
+    // Con `mx`, expresiones de JS para cruzar, como `titleFrom`: la fecha de
+    // nacimiento en AAAA-MM-DD y, en el RFC, la CURP. Un cruce que no cuadra
+    // es aviso: se deja guardar.
+    'birthFrom' => null,
+    'curpFrom' => null,
 ])
 
 @php
@@ -209,6 +242,21 @@
     // la caja de un afijo el final es del sufijo.
     $esClave = $type === 'password' && ! $esArea && ! $conAfijo;
 
+    // Generar y copiar son de esa contraseña con botón: sin él no hay final
+    // donde ponerlos. Cada botón mide lo que el de ver, y la vista le dice a
+    // la hoja cuánto ocupan juntos para que el campo les deje su aire.
+    $generar = $esClave && $generate !== false && $generate !== null;
+    $copiar = $esClave && (bool) $copy;
+    $conExtras = $generar || $copiar;
+    $finClave = (1 + (int) $generar + (int) $copiar) * ($size === 'xs' ? 1.75 : ($size === 'sm' ? 2 : 2.25));
+    // La clave de México va en el campo suelto: en la caja de un afijo o
+    // en la contraseña, el final del campo ya tiene dueño.
+    $claveMx = in_array($mx, ['curp', 'rfc', 'nss'], true) && ! $esArea && ! $conAfijo && ! $esClave;
+    if ($claveMx) {
+        $describe = trim(($describe ?? '').' '.$uid.'-mx');
+    }
+    $botonClave = 'flex cursor-pointer items-center justify-center text-content-subtle transition-colors hover:text-content focus-visible:text-content focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60';
+
     // El campo mide 36 px de fuera a fuera, con afijos o sin ellos. Dentro de
     // la caja el marco lo pone ella, así que al campo le sobran sus dos
     // píxeles de borde; sin ese descuento, un campo con prefijo quedaría dos
@@ -247,8 +295,10 @@
             },
             $mini ? 'ps-7' : ($chico ? 'ps-8' : 'ps-9') => $icono !== null,
             // El aire del botón de ver y, con error, también el del aviso.
-            'pe-9' => $esClave && ! $conError,
-            'pe-16' => $esClave && $conError,
+            // Con generar o copiar el aire lo pone la hoja, que sabe
+            // cuántos botones hay (`zygma-campo-clave-botones`).
+            'pe-9' => $esClave && ! $conError && ! $conExtras,
+            'pe-16' => $esClave && $conError && ! $conExtras,
             'placeholder:text-content-subtle focus:outline-none',
             'disabled:cursor-not-allowed disabled:opacity-60',
             $alto,
@@ -260,6 +310,35 @@
             'text-right tabular-nums' => $money || $numero,
             'tabular-nums' => $telefono,
         ]);
+
+    // La clave: el motor normaliza lo que se teclea y da el veredicto. Sin
+    // `maxlength`, que cortaría un pegado con espacios antes de limpiarlo.
+    if ($claveMx) {
+        $campo = $campo->merge([
+            'autocomplete' => 'off',
+            'autocapitalize' => 'characters',
+            'spellcheck' => 'false',
+            'inputmode' => $mx === 'nss' ? 'numeric' : 'text',
+            'x-ref' => 'campo',
+            'x-on:input' => 'alEscribir()',
+            'x-on:blur' => 'alSalir()',
+            'x-bind:aria-invalid' => "estado === 'error' || (servidor && ! tocado) ? 'true' : null",
+        ]);
+    }
+    $mxDatos = $claveMx ? \Illuminate\Support\Js::from([
+        'clave' => $mx,
+        'tipo' => in_array($mxKind, ['fisica', 'moral'], true) ? $mxKind : null,
+        'entidades' => $mx === 'curp'
+            ? array_map(fn (array $estado): string => $estado['nombre'], \Zygma\Ui\Support\Mx::ESTADOS) + [\Zygma\Ui\Support\Mx::EXTRANJERO => __('zygma-ui::mx.campo.extranjero')]
+            : (object) [],
+        'inconvenientes' => match ($mx) {
+            'curp' => explode(' ', \Zygma\Ui\Support\Mx::CURP_INCONVENIENTES),
+            'rfc' => explode(' ', \Zygma\Ui\Support\Mx::RFC_INCONVENIENTES),
+            default => [],
+        },
+        'textos' => __('zygma-ui::mx.campo'),
+    ]) : null;
+    $mxCruces = '{ nacimiento: () => ('.($birthFrom ?: 'null').'), curp: () => ('.($curpFrom ?: 'null').') }';
 
     // El enlace de Alpine con Livewire, igual que en <x-zygma-select>:
     // `x-modelable` expone `centavos` y el `wire:model` del elemento se ata a
@@ -291,6 +370,8 @@
         'zygma-campo-invalid' => $conError,
         'zygma-campo-invalid-area' => $conError && $esArea,
         'zygma-campo-clave' => $esClave,
+        'zygma-campo-clave-botones' => $conExtras,
+        'zygma-campo-mx' => $claveMx,
     ];
 @endphp
 
@@ -309,6 +390,19 @@
 @if ($conMotor)
     @assets
     <script>{!! app('zygma-ui.money') !!}</script>
+    @endassets
+@endif
+
+@if ($claveMx)
+    @assets
+    <script>{!! app('zygma-ui.mx') !!}</script>
+    @endassets
+@endif
+
+{{-- Generar y copiar traen su lógica; ver lo escrito no la necesita. --}}
+@if ($conExtras)
+    @assets
+    <script>{!! app('zygma-ui.password') !!}</script>
     @endassets
 @endif
 
@@ -372,7 +466,10 @@
 @else
 <div {{ $attributes->only('class')->class(['w-full' => ! $anchoPropio]) }}>
     @if ($label)
-        <label for="{{ $uid }}" class="mb-1 block text-sm font-medium text-content">
+        {{-- Con `tooltip`, el «?» va junto al rótulo y fuera de él: dentro
+             se metería en el nombre del campo. --}}
+        <div @class(['mb-1 flex items-center gap-1.5' => $tooltip])>
+        <label for="{{ $uid }}" @class(['block text-sm font-medium text-content', 'mb-1' => ! $tooltip])>
             {{ $label }}
 
             {{-- El asterisco marca lo obligatorio como el resto de los campos.
@@ -384,6 +481,10 @@
                 <span class="sr-only">{{ __('zygma-ui::input.required') }}</span>
             @endif
         </label>
+        @if ($tooltip)
+            <x-zygma-tooltip :text="$tooltip" />
+        @endif
+        </div>
     @endif
 
     @if ($conAfijo)
@@ -494,10 +595,24 @@
         {{-- La contraseña envuelve campo y aviso en un `contents`: los dos
              leen el mismo estado y la caja `relative` sigue midiendo solo el
              campo, que es donde se centran el botón y el aviso de error. --}}
-        @if ($esClave)
+        @if ($conExtras)
+        <div x-data="zygmaClave({{ \Illuminate\Support\Js::from([
+            'largo' => is_numeric($generate) ? (int) $generate : 12,
+            'generada' => __('zygma-ui::input.password_generated'),
+            'copiado' => __('zygma-ui::input.password_copied'),
+            'fallo' => __('zygma-ui::input.copy_failed'),
+        ]) }})" class="contents">
+        @elseif ($esClave)
         <div x-data="{ ver: false, mayus: false }" class="contents">
+        @elseif ($claveMx)
+        {{-- `data-servidor` cambia con cada render: así el motor sabe que hay
+             un error del servidor nuevo, que manda sobre su pista. --}}
+        <div x-data="zygmaMx({{ $mxDatos }}, {{ $mxCruces }})" data-servidor="{{ $conError ? 1 : 0 }}" class="contents">
         @endif
-        <div @class(['relative'] + $marco)>
+        {{-- Con la clave, el error del navegador se pinta como el del servidor.
+             En cadena y no en objeto: así no le quita a la caja la clase que
+             trae del servidor. --}}
+        <div @class(['relative'] + $marco) @if ($conExtras) style="--zygma-clave-fin: {{ $finClave }}rem" @endif @if ($claveMx) x-bind:class="estado === 'error' ? 'zygma-campo-invalid' : ''" @endif>
             @if ($icono)
                 <span @class(['pointer-events-none absolute inset-y-0 start-0 flex items-center text-content-subtle', $mini ? 'ps-2' : ($chico ? 'ps-2.5' : 'ps-3')]) aria-hidden="true">
                     {{ $icono }}
@@ -507,10 +622,38 @@
                 {{-- Bloq Mayús se lee de cada tecla: el navegador no avisa
                      cuando cambia, y al salir del campo el aviso se va. --}}
                 <input type="password" x-bind:type="ver ? 'text' : 'password'"
+                       @if ($conExtras) x-ref="clave" @endif
                        x-on:keydown="mayus = $event.getModifierState?.('CapsLock') ?? false"
                        x-on:keyup="mayus = $event.getModifierState?.('CapsLock') ?? false"
                        x-on:blur="mayus = false"
                        {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
+
+                @if ($conExtras)
+                    {{-- Generar y copiar, a la izquierda del de ver y antes
+                         que él en el marcado: Tab los recorre en el orden
+                         en que se leen. --}}
+                    <div @class(['absolute inset-y-0 flex', $mini ? 'end-7' : ($chico ? 'end-8' : 'end-9')])>
+                        @if ($generar)
+                            {{-- De solo lectura tampoco genera: escribiría
+                                 en un dato que no se edita. --}}
+                            <button type="button" x-on:click="generar()"
+                                    aria-label="{{ __('zygma-ui::input.generate_password') }}" title="{{ __('zygma-ui::input.generate_password') }}"
+                                    @disabled($attributes->get('disabled') || $attributes->get('readonly'))
+                                    @class([$botonClave, $mini ? 'w-7' : ($chico ? 'w-8' : 'w-9')])>
+                                <svg @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.64 3.64-1.28-1.28a1.21 1.21 0 0 0-1.72 0L2.36 18.64a1.21 1.21 0 0 0 0 1.72l1.28 1.28a1.2 1.2 0 0 0 1.72 0L21.64 5.36a1.2 1.2 0 0 0 0-1.72"/><path d="m14 7 3 3"/><path d="M5 6v4"/><path d="M19 14v4"/><path d="M10 2v2"/><path d="M7 8H3"/><path d="M21 16h-4"/><path d="M11 3H9"/></svg>
+                            </button>
+                        @endif
+                        @if ($copiar)
+                            <button type="button" x-on:click="copiar()"
+                                    aria-label="{{ __('zygma-ui::input.copy_password') }}" title="{{ __('zygma-ui::input.copy_password') }}"
+                                    @disabled($attributes->get('disabled'))
+                                    @class([$botonClave, $mini ? 'w-7' : ($chico ? 'w-8' : 'w-9')])>
+                                <svg x-show="! copiado" @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+                                <svg x-show="copiado" x-cloak @class(['text-success', $mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                            </button>
+                        @endif
+                    </div>
+                @endif
 
                 {{-- El rótulo no cambia y `aria-pressed` dice si está a la
                      vista: es el patrón de un botón de dos estados. --}}
@@ -524,8 +667,21 @@
                     <svg x-show="! ver" @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/></svg>
                     <svg x-show="ver" x-cloak @class([$mini || $chico ? 'size-3.5' : 'size-4']) viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c4.97 0 8.5 3.5 9.94 6.65a1 1 0 0 1 0 .7 10.8 10.8 0 0 1-1.66 2.6"/><path d="M14.08 14.16a3 3 0 0 1-4.17-4.17"/><path d="M17.48 17.5A10.75 10.75 0 0 1 2.06 12.35a1 1 0 0 1 0-.7 10.8 10.8 0 0 1 4.45-5.15"/><path d="m2 2 20 20"/></svg>
                 </button>
+
+                @if ($conExtras)
+                    {{-- «Copiado», «Contraseña generada»: una burbuja sobre
+                         los botones, que no empuja el formulario al salir y
+                         al irse. Es una región viva y por eso está siempre en
+                         la página, vacía, como el aviso de Bloq Mayús. --}}
+                    <span role="status" x-text="aviso"
+                          class="pointer-events-none absolute end-0 bottom-full z-10 mb-1.5 rounded-md bg-content px-2 py-1 text-xs font-medium whitespace-nowrap text-content-invert shadow-sm empty:hidden"></span>
+                @endif
             @else
                 <input type="{{ $type }}" {{ $campo }} @if ($conError) aria-invalid="true" @endif @if ($describe) aria-describedby="{{ $describe }}" @endif>
+                @if ($claveMx)
+                    <span x-show="valor.length" x-cloak x-text="valor.length + '/' + largo" aria-hidden="true"
+                          class="zygma-mx-cuenta pointer-events-none absolute inset-y-0 flex items-center text-xs text-content-subtle tabular-nums"></span>
+                @endif
             @endif
         </div>
 
@@ -534,6 +690,19 @@
              ocupa alto. --}}
         @if ($esClave)
             <p role="status" class="mt-1.5 text-xs text-warning empty:mt-0" x-text="mayus ? @js(__('zygma-ui::input.caps_lock')) : ''"></p>
+        </div>
+        @endif
+
+        {{-- La pista y el veredicto de la clave, en una región viva que está
+             siempre en la página y vacía hasta que hace falta. El contador no
+             se anuncia: diría cada tecla. --}}
+        @if ($claveMx)
+            <div class="mt-1.5 flex items-start gap-1.5 text-xs has-[p:empty]:mt-0"
+                 x-bind:class="{ 'text-content-muted': estado === 'pista', 'text-success': estado === 'ok', 'text-warning': estado === 'aviso', 'text-danger': estado === 'error' }">
+                <svg x-show="mostrar && estado === 'ok'" x-cloak class="mt-px size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+                <svg x-show="mostrar && estado === 'aviso'" x-cloak class="mt-px size-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+                <p id="{{ $uid }}-mx" role="status" x-text="mostrar ? texto : ''"></p>
+            </div>
         </div>
         @endif
     @endif

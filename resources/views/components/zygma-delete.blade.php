@@ -34,7 +34,7 @@
     'dismiss' => null,
     'action' => null,
     'inline' => false,
-    // La vuelta de luz de x-zygma-dialog al abrirse.
+    // La luz de x-zygma-dialog al abrirse, que nace al centro y se abre a los lados.
     'sweep' => true,
 ])
 

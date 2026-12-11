@@ -121,19 +121,21 @@
     display: none !important;
 }
 
-/* ── La vuelta de luz (`sweep`) ──
-   La misma idea que la de x-zygma-toast: un cónico del tono que da una sola
-   vuelta al borde cuando la caja aparece y se apaga. La caja del diálogo es
-   casi cuadrada, así que el ángulo avanza parejo, sin las paradas que la
-   tarjeta apaisada del toast necesita para no dar latigazos en las esquinas.
+/* ── La luz al abrirse (`sweep`) ──
+   Nace en el centro del borde de arriba, se abre por el borde hacia los dos
+   lados a la vez y se apaga al llegar a los costados. Es un abanico cónico
+   simétrico alrededor de las doce —0deg es arriba—, y lo que se anima es su
+   amplitud y no un giro: las dos cabezas avanzan a la par, cada una con su
+   estela hacia el centro, que es por donde ya pasó. Termina a 120deg, un
+   tercio abajo de cada costado, ya apagándose.
 
    Dos capas con el mismo cónico: el filete, recortado al borde con dos
    máscaras que se restan, y su halo, una banda más ancha difuminada. En un
    mismo elemento el filtro va antes que la máscara y la banda saldría cortada
    en seco: por eso el difuminado lo pone un contenedor, y el `overflow` de la
-   caja corta lo que sobra por fuera. Sin `@property` la luz no viaja: se
-   enciende arriba y se apaga ahí. */
-@property --zygma-dialog-giro {
+   caja corta lo que sobra por fuera. Sin `@property` la amplitud no tiene
+   valor, el cónico no es válido y la luz simplemente no aparece. */
+@property --zygma-dialog-abre {
     syntax: "<angle>";
     inherits: false;
     initial-value: 0deg;
@@ -147,16 +149,18 @@
     pointer-events: none;
     opacity: 0;
     background: conic-gradient(
-        from var(--zygma-dialog-giro),
-        transparent 0deg 240deg,
-        color-mix(in srgb, var(--zygma-dialog-tono, currentColor) 45%, transparent) 318deg,
-        var(--zygma-dialog-tono, currentColor) 354deg,
-        transparent 360deg
+        from 0deg,
+        color-mix(in srgb, var(--zygma-dialog-tono, currentColor) 20%, transparent) 0deg,
+        var(--zygma-dialog-tono, currentColor) var(--zygma-dialog-abre),
+        transparent calc(var(--zygma-dialog-abre) + 8deg),
+        transparent calc(352deg - var(--zygma-dialog-abre)),
+        var(--zygma-dialog-tono, currentColor) calc(360deg - var(--zygma-dialog-abre)),
+        color-mix(in srgb, var(--zygma-dialog-tono, currentColor) 20%, transparent) 360deg
     );
     -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
     -webkit-mask-composite: xor;
     mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-    animation: zygma-dialog-vuelta 1.7s cubic-bezier(0.45, 0.05, 0.35, 1) 0.25s;
+    animation: zygma-dialog-abanico 1.4s cubic-bezier(0.22, 0.61, 0.36, 1) 0.2s;
 }
 
 .zygma-dialog-sweep {
@@ -175,11 +179,11 @@
     padding: 5px;
 }
 
-@keyframes zygma-dialog-vuelta {
-    0% { --zygma-dialog-giro: 0deg; opacity: 0; }
-    12% { opacity: 1; }
-    78% { opacity: 1; }
-    100% { --zygma-dialog-giro: 360deg; opacity: 0; }
+@keyframes zygma-dialog-abanico {
+    0% { --zygma-dialog-abre: 0deg; opacity: 0; }
+    15% { opacity: 1; }
+    60% { opacity: 1; }
+    100% { --zygma-dialog-abre: 120deg; opacity: 0; }
 }
 
 /* Los puntos de las viñetas de x-zygma-delete: parpadean, se apagan a un
@@ -195,7 +199,7 @@
     55% { opacity: 0.35; box-shadow: 0 0 0 4px transparent; }
 }
 
-/* Quien pide menos movimiento se queda con lo mismo, quieto: sin la vuelta,
+/* Quien pide menos movimiento se queda con lo mismo, quieto: sin la luz,
    que solo adorna la entrada, y con los puntos encendidos. */
 @media (prefers-reduced-motion: reduce) {
     .zygma-dialog-sweep,

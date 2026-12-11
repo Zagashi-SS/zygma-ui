@@ -5,7 +5,7 @@ description: >-
     modificar un x-zygma-select, x-zygma-fold, x-zygma-card, x-zygma-pass, x-zygma-scene, x-zygma-flow, x-zygma-tile,
     x-zygma-group, x-zygma-segmented, x-zygma-input, x-zygma-date-filter, x-zygma-day-picker, x-zygma-calendar, x-zygma-tree, x-zygma-stat, x-zygma-hint, x-zygma-badge, x-zygma-code, x-zygma-callout o x-zygma-panel; al
     mostrar un bloque de código o un aviso, o al pintar los de un markdown; al escribir un
-    campo de un formulario; al filtrar una tabla por fecha o por un día; al pedir una fecha o un rango con un calendario; al pintar un menú lateral, un índice o un explorador como árbol; al enseñar una cifra con su nombre; al etiquetar un dato con su estado; al dar un ejemplo o una pista de una línea; al envolver contenido en una
+    campo de un formulario; al subir un documento o una foto de perfil con x-zygma-file o x-zygma-photo, o al generar una contraseña; al filtrar una tabla por fecha o por un día; al pedir una fecha o un rango con un calendario; al pintar un menú lateral, un índice o un explorador como árbol; al enseñar una cifra con su nombre; al etiquetar un dato con su estado; al dar un ejemplo o una pista de una línea; al envolver contenido en una
     caja con su cabecera;
     al unir varios botones en una barra o al elegir entre unas pocas opciones con todas a la vista;
     al marcar algo con un icono de tono —aviso, error, información, éxito—; al pasar opciones,
@@ -760,6 +760,46 @@ atributo.
   encuentran también los encendidos. Usa `getByRole('switch', { name })` y
   `aria-checked`, o acota por la fila.
 
+## x-zygma-choice
+
+La tarjeta de una opción: el glifo en un azulejo a la izquierda, el título y
+una pista de dos líneas como mucho (entera en el `title`), y una palomita a la
+derecha. Encendida, toma el anillo de su tono y un tinte que entra por la
+izquierda y se desvanece. La tarjeta entera es el control.
+
+```blade
+<x-zygma-choice wire:model="form.is_disposable" title="Desechable"
+    hint="Para un solo pago, no queda en tu libreta" icon="lucide-timer" tone="warning" />
+
+<fieldset>
+    <legend class="sr-only">Tipo</legend>
+    <x-zygma-choice wire:model="form.type" name="tipo" value="bank" title="Banco" icon="lucide-landmark" tone="primary" />
+    <x-zygma-choice wire:model="form.type" name="tipo" value="fintech" title="Fintech" icon="lucide-smartphone" tone="primary" />
+</fieldset>
+```
+
+**Sin `value` es un sí o no; con `value`, una opción de un grupo.** Va sobre un
+input nativo escondido dentro de un `label`: un checkbox, o un radio con su
+`name`. Las flechas del teclado y el grupo del `fieldset` salen gratis, y
+`wire:model` (o `x-model`) llega directo al input.
+
+**El estado lo pinta el CSS**, con `has-checked`, sin Alpine: la tarjeta sigue
+a lo que diga el servidor después de cada respuesta.
+
+**El tono dice qué significa encenderla** (D18). `success` para un estado
+normal, como Activa; `warning` para uno que cambia lo que pasa después, como
+Desechable; `primary` para una opción elegida de un grupo, como el tipo, porque
+el acento de marca es selección. `info` y `danger`, para lo que signifiquen.
+
+`locked="Primero activa la cuenta"` la deja quieta: el input queda
+`aria-disabled`, con el motivo en `aria-description`, y el clic se cancela.
+Sigue en Tab, como x-zygma-switch, para que el lector llegue al motivo. La
+burbuja lo dice con `data-tooltip` y un candado ocupa el lugar de la palomita. Sin icono, o sin `svg()`, el
+azulejo lleva la inicial del título.
+
+Es la versión baja de una tarjeta de opción. La grande de una aplicación (como
+`x-zygma.toggle-card` en la app de origen) puede convivir con ella.
+
 ## x-zygma-color
 
 Un color en hexadecimal (`?string`, `#rrggbb` en minúsculas). La muestra abre
@@ -779,6 +819,137 @@ llega al dato. Vacío es `null`.
   cerrada.
 - No trae la paleta de Tailwind (`red-500`): guarda hexadecimales, que es lo
   que guardan las cuentas.
+
+## x-zygma-file
+
+Un documento que se sube: la caja punteada donde se hace clic o se suelta el
+archivo, su avance con cancelar y, ya subido, los tres botones de reemplazar,
+ver y quitar. Sale del `file-drop` de Kasba —INE, acta, constancia fiscal—.
+
+```blade
+<x-zygma-file
+    label="INE · Frente"
+    wire:model="documents.ine_front"
+    accept="image/jpeg,image/png,application/pdf"
+    max="10240"
+    :url="$doc?->url" :filename="$doc?->name" :filesize="$doc?->size"
+    remove="removeDocument('ine_front')"
+/>
+```
+
+**Sube con Livewire y sin `<input wire:model>`.** El componente necesita
+`WithFileUploads` y la propiedad recibe un archivo temporal, como siempre;
+pero quien sube es el motor, con `$wire.$upload`, porque lo que se sube no
+siempre sale de un `<input>`: también se suelta en la caja. A cambio **emite
+los mismos eventos** que ese input —`livewire-upload-start`, `-progress`,
+`-finish`, `-error` y `-cancel`, con su mismo `detail`—, así que un formulario
+que apaga su botón mientras sube, o un `wire:loading` con `wire:target`, no
+notan la diferencia. La propiedad va **sin tipo**, como la documenta Livewire.
+
+**`accept` y `max` avisan antes de subir; no son seguridad.** `max` va en
+kilobytes, como la regla del validador. Lo que no entra se dice en la caja sin
+mandarlo —también lo que se suelta, que no pasa por el selector—. Las reglas
+`file`, `mimes` y `max` van igual en el validador, y las de la subida temporal,
+en `config/livewire.php`. De `accept` y `max` sale la línea de la caja vacía
+(«JPG, PNG o PDF, hasta 10 MB»); `formats` la reemplaza.
+
+**Valida en `updated()`.** Con `validateOnly`, cada archivo se revisa en
+cuanto llega y su error anterior se limpia. Sin eso, el error de una subida
+rechazada se queda bajo la caja hasta el siguiente `validate()`: la bolsa de
+Livewire no se vacía sola.
+
+**Dos verdades: lo del servidor y lo local.** `servidor` es lo que el campo
+ya tenía al pintarse: la subida temporal que sigue en la propiedad
+(`Support\Archivo::temporal`) o el guardado de `url`, `filename` y
+`filesize` (bytes). `local` es lo recién elegido, con su `blob:` para verlo.
+Lo temporal gana a lo guardado, y por eso **vaciar la propiedad es guardar**:
+al ponerla en `null` la caja pasa sola al guardado. Cambiar de sección y
+volver no pierde la subida: la propiedad sigue llena y el servidor la vuelve
+a decir.
+
+- **Miniatura**: una imagen se pinta en la caja; un PDF también, con el visor
+  del navegador en un `<iframe>` sin puntero (la primera página a todo lo
+  ancho). Donde `navigator.pdfViewerEnabled` es falso, o el PDF no tiene
+  dirección, queda el icono con su extensión. Lo recién elegido es un
+  `blob:`: la CSP de la aplicación tiene que admitir `frame-src 'self' blob:`.
+  El guardado se enmarca desde la página, así que su respuesta no puede
+  llevar `X-Frame-Options: DENY` ni `frame-ancestors 'none'`: `SAMEORIGIN` y
+  `'self'` bastan. De un PDF temporal tras un render solo hay
+  dirección si la aplicación añade `pdf` a `livewire.temporary_file_upload.preview_mimes`.
+- **Ver**: una imagen o un PDF se abren en grande aquí mismo, en un
+  `<dialog>` (el PDF con la barra del visor, montado solo mientras está
+  abierto); lo demás, o un PDF sin visor en el navegador, en una pestaña
+  nueva. De una subida temporal que no es imagen solo hay dirección mientras
+  el campo siga montado.
+- **Quitar** pide confirmación, con el foco en Cancelar. Una subida temporal
+  se borra del disco temporal con `$removeUpload`; el guardado lo borra la
+  aplicación con `remove`, **la expresión de un `wire:click`**, y sin ella el
+  guardado solo se reemplaza. La caja se vacía sin esperar; si el servidor no
+  lo borra, su respuesta lo devuelve. Emite además `zygma-file-remove`
+  (`detail.property`, `.name`, `.stored`).
+- **El error** de la subida se queda en la caja con Reintentar —el mismo
+  archivo, sin volver a elegirlo— y la equis, que deja el campo como estaba.
+  Sin red también falla: Livewire avisa de un fallo con una petición, y sin
+  conexión no avisaría nunca. El error de validación sale bajo la caja, como
+  en cualquier campo, y la pinta de rojo.
+- **`url` pasa por `Url::safe`** y puede ser una ruta con `auth` que sirva el
+  archivo del disco privado: una identificación no va en `public/`.
+- Lo nativo —`name`, `capture`, `disabled`— llega al `<input type="file">`.
+  Sin `wire:model` el archivo se queda en él y viaja con el formulario.
+- Los diálogos llevan `wire:ignore`: un morph de Livewire **cierra** un
+  `<dialog>` abierto que en el servidor no lo está.
+
+## x-zygma-photo
+
+La foto de perfil: la cara de `x-zygma-avatar`, en grande, con «Cambiar foto»
+y «Quitar». Elegir una imagen abre un editor donde se encuadra —arrastrar,
+acercar, girar— y **lo que sube es el recorte**, ya de su tamaño.
+
+```blade
+<x-zygma-photo
+    label="Foto de perfil"
+    wire:model="photo"
+    :url="$user->photo_url"
+    :record="$user->name"
+    remove="removePhoto"
+/>
+```
+
+Comparte con `x-zygma-file` la subida y sus dos verdades (`zygma-upload.js`):
+`WithFileUploads`, propiedad sin tipo, los eventos de Livewire, `url`,
+`remove` y `zygma-photo-remove`. Lo suyo es el editor.
+
+**El recorte es cuadrado, también en redondo.** `shape` es `round` para una
+persona y `square` para una marca, como en `x-zygma-avatar` y `x-zygma-delete`:
+decide cómo se enseña y qué marco lleva el editor. Guardar un círculo sería
+guardar esquinas vacías; el círculo lo pone quien pinta la foto.
+
+**La original no sale del navegador.** Llega un archivo de `output` píxeles
+de lado (512; de 64 a 2048) en `format` (`jpeg`, `webp` o `png`) y `quality`
+(0.9): no hay nada que redimensionar en el servidor, pero **se valida igual**
+(`image`, `max`). El JPEG no tiene transparencia: lo que una PNG deje sin
+pintar sale en blanco; para un logotipo, `format="png"`.
+
+- **Canvas 2D y Pointer Events, sin librerías.** Un dedo o el ratón mueven,
+  dos dedos o la rueda acercan hacia donde apuntan, y el control llega a 4×.
+  El marco nunca enseña un hueco: con zoom 1 el lado corto lo llena, así que
+  un logotipo apaisado no cabe entero.
+- **EXIF.** Un celular guarda los píxeles como cayeron en el sensor y apunta
+  el giro en una etiqueta: `createImageBitmap` con `imageOrientation:
+  "from-image"` la aplica, y donde no existe, un `<img>` hace lo mismo.
+- **Las fotos grandes se reducen al abrir**, hasta que su lado corto mida
+  `output × 4`: lo justo para que el recorte más cerrado salga nítido, y
+  poco para mover. 48 megapíxeles enteros serían 190 MB por cuadro.
+- **Con el teclado**: el lienzo recibe el foco al abrir; las flechas mueven
+  (con Mayús, de a poco) y más y menos acercan. Escape cancela.
+- **`record`** es de quién es: sin foto se ve su inicial; sin nombre, una
+  silueta. La cara mide 80 px y no uno de los cuatro tamaños del avatar: aquí
+  es lo que se elige, no el acompañante de un nombre.
+- **Quitar no pide confirmación**: se deshace eligiendo otra.
+- Lo que no se puede leer —un HEIC en Chrome, un archivo roto— se dice bajo
+  los botones, sin abrir el editor.
+- El bitmap y el encuadre viven **fuera de lo reactivo**: Alpine envuelve sus
+  datos en un Proxy, y un `ImageBitmap` envuelto ya no lo acepta `drawImage`.
 
 ## x-zygma-fold
 
@@ -1533,10 +1704,10 @@ simétrica la inclina hacia un lado.
 
 `effect` pasa al distintivo: `beam`, `comet` o `lava`, como en `x-zygma-tile`.
 
-**`sweep` da una vuelta de luz del tono por el borde al abrirse**, la misma
-idea que la de `x-zygma-toast` al aparecer, y se apaga sola. Es para el
-diálogo que pide atención antes de algo que no se deshace; quien pide menos
-movimiento no la ve.
+**`sweep` enciende una luz del tono al abrirse**: nace en el centro del borde
+de arriba, se abre por el borde hacia los dos lados a la vez y se apaga al
+llegar a los costados, sin dar la vuelta. Es para el diálogo que pide atención
+antes de algo que no se deshace; quien pide menos movimiento no la ve.
 
 Sin `dismiss` no se emite ningún gancho de Livewire: ni Escape, ni clic en el
 telón. Para una decisión que hay que tomar y no esquivar.
@@ -1544,7 +1715,7 @@ telón. Para una decisión que hay que tomar y no esquivar.
 ## x-zygma-delete
 
 La confirmación de eliminar un registro, sobre `x-zygma-dialog` centrado y con
-su vuelta de luz. Lo que dice lo pone la aplicación: el componente no sabe si
+su luz al abrirse. Lo que dice lo pone la aplicación: el componente no sabe si
 algo se puede borrar ni qué lo usa.
 
 ```blade
@@ -1612,6 +1783,12 @@ daría dos superficies que se separan la primera vez que alguien calibre una.
 
 **Sin `dismiss` no dibuja el aspa** ni escucha la tecla de escape: un panel que
 no sabe cerrarse no debe prometer que sí.
+
+**Al abrir, el foco va al `[autofocus]` del cuerpo**, o a la caja si no hay
+ninguno. Lo busca dos frames después de mostrarla, porque `x-show` la enseña en
+un frame y un campo oculto no recibe el foco (DUI-89). Para que la clave tome el
+foco al crear y no al editar, condiciona el atributo (`:autofocus="$creando"`):
+no hace falta ningún `setTimeout`.
 
 **El cuerpo se desplaza por dentro**, no la página. Un panel a todo el alto cuyo
 contenido empuje el documento deja el título fuera de la pantalla justo cuando
@@ -1919,6 +2096,10 @@ opción del riel); sin el motor en el layout, no se ve.
   nombre es ese y el texto queda de descripción.
 - **Lo que el usuario necesita para actuar no va en una burbuja**: va en el
   `hint` del campo, a la vista.
+- **En un campo, con `tooltip`**: x-zygma-input (y x-zygma-phone), x-zygma-select
+  y x-zygma-photo ponen el «?» junto a su rótulo con `tooltip="…"`. Va fuera
+  del `<label>`, en la misma fila: dentro, su texto entraría en el nombre del
+  campo.
 
 ## x-zygma-dialogs
 
@@ -2572,7 +2753,41 @@ TallStackUI (DUI-80). No hay `x-zygma-password`: es el mismo campo.
 - Con prefijo o sufijo no hay botón: el final de la caja es del sufijo.
 - Con error, el aviso de inválido se corre a la izquierda del botón; de solo
   lectura, el candado también.
-- Las reglas de fuerza y el generador de TallStackUI no entran.
+- Las reglas de fuerza de TallStackUI no entran. El generador sí, y se pide.
+
+### La contraseña que se genera y se copia: `generate` y `copy`
+
+Dos botones más, a la izquierda del de ver, para el alta de un usuario: la
+contraseña la pone quien administra y se la tiene que pasar a alguien.
+
+```blade
+<x-zygma-input label="Contraseña" type="password" wire:model="form.password"
+              autocomplete="new-password" generate copy />
+<x-zygma-input label="Contraseña" type="password" wire:model="form.password" generate="16" />
+```
+
+- **`generate`** escribe una contraseña al azar, **la deja a la vista** —nadie
+  la tecleó, así que hay que poder leerla— y la manda al dato. A secas son 12
+  caracteres; `generate="16"`, los que diga, entre 8 y 64.
+- Sale de `crypto.getRandomValues`, sin sesgo (lo que cae en el sobrante del
+  módulo se vuelve a tirar) y **sin los caracteres que se confunden**: ni 0 ni
+  O, ni 1 ni l ni I. Lleva al menos una minúscula, una mayúscula, un número y
+  un símbolo (`!@#%&*?+-=`), para pasar las reglas de siempre. El servidor la
+  valida igual que una escrita a mano.
+- **El valor es del control**, no del motor: el `wire:model` o el `x-model`
+  van en el `<input>`, así que generar escribe en él y emite `input`, `change`
+  y `blur`, que son los que oyen `wire:model`, `.change` y `.blur`.
+- **`copy`** copia lo escrito. El icono pasa a una palomita y una burbuja
+  dice «Copiado» sobre los botones: es un `role="status"` que ya está en la
+  página, vacío, y no empuja el formulario al salir. Vacío, no copia nada.
+- `navigator.clipboard` solo existe en un contexto seguro. En un `http` que
+  no sea `localhost` —un entorno de desarrollo con su dominio— se copia desde
+  un área de texto que no se ve; del propio campo no se puede, porque el
+  navegador no copia de un `type="password"`.
+- De solo lectura no genera; deshabilitado, ninguno de los dos se pulsa. Como
+  el botón de ver, no van con prefijo ni sufijo.
+- Su lógica vive en `zygma-password.js` y solo se carga con uno de los dos
+  props: la contraseña de siempre sigue cabiendo en dos booleanos.
 
 ### `money`: lo que se ve son pesos, lo que se guarda son centavos
 
@@ -2663,6 +2878,161 @@ $this->validate([
 - **El `<select>` es nativo y transparente** sobre la bandera y el código:
   cerrado enseña lo que cabe y abierto el país entero. El teclado y el lector
   de pantalla hablan con él.
+
+## x-zygma-curp, x-zygma-rfc y x-zygma-nss
+
+Las claves de identidad de México. Por dentro son `x-zygma-input` con
+`mx="curp"`, `mx="rfc"` o `mx="nss"`, y en el servidor las validan
+`Rules\Curp`, `Rules\Rfc` y `Rules\Nss`.
+
+```blade
+<x-zygma-curp label="CURP" wire:model="datos.curp" birth-from="$wire.datos.fecha_nacimiento" />
+<x-zygma-rfc label="RFC" type="fisica" wire:model="datos.rfc" curp-from="$wire.datos.curp" />
+<x-zygma-nss label="Número de seguro social" wire:model="datos.numero_seguro_social" />
+```
+
+```php
+use Zygma\Ui\Rules\{Curp, Nss, Rfc};
+
+$this->validate([
+    'datos.curp' => ['nullable', new Curp(nacimiento: $this->datos['fecha_nacimiento'])],
+    'datos.rfc' => ['nullable', new Rfc(tipo: 'fisica', curp: $this->datos['curp'])],
+    'datos.numero_seguro_social' => ['nullable', new Nss],
+]);
+```
+
+- **El valor es del control**, como en la contraseña: el `wire:model` se
+  queda en el `<input>`. Viaja en mayúsculas y sin espacios ni guiones; el
+  NSS, como cadena de 11 dígitos (hay ceros a la izquierda). Pegar
+  `gode 561231-gr8` deja `GODE561231GR8`.
+- **Sin `maxlength`**: cortaría un pegado con espacios antes de limpiarlo. El
+  motor recorta a 18, 13 u 11.
+- **El veredicto llega al completar o al salir**, nunca a media escritura.
+  Mientras se escribe la CURP, la pista descifra la fecha, el sexo y el
+  estado. El error del servidor manda sobre la pista hasta que se teclea.
+- **El mismo veredicto en los dos lados.** `zygma-mx.js` y `Support\Mx` siguen
+  el mismo algoritmo: si se toca uno, se toca el otro.
+- **Error**: forma, fecha que no existe, dígito de la CURP o del NSS, RFC del
+  tipo equivocado. **Aviso** (se deja guardar): el dígito del RFC —el SAT
+  tiene RFC vigentes que no cuadran; `Rfc(digito: true)` lo exige—, las
+  cuatro letras que forman una palabra inconveniente y los cruces.
+- **Cruces**: `birth-from` y `curp-from` son expresiones de JS, como
+  `title-from`. En el servidor el cruce es error solo si la regla recibe el
+  dato: `Curp(nacimiento:)`, `Rfc(curp:)`, `Nss(nacimiento:)`. El RFC cruza
+  solo la fecha con la CURP: las letras difieren de forma legítima (Ñ, palabras
+  inconvenientes).
+- **Los genéricos del SAT** (`XAXX010101000`, `XEXX010101000`) solo pasan con
+  `Rfc(genericos: true)`.
+- **Evento `zygma-mx-check`** al dar el veredicto: `{ kind, value, state, reason,
+  data }`. En la CURP, `data` trae `nacimiento`, `sexo` y `entidad`: sirve para
+  ofrecer «usar esta fecha de nacimiento».
+- **`Support\Mx::ESTADOS`**: los 32 estados por su clave de la CURP, con su
+  clave de INEGI y el nombre que se guarda.
+- **No se verifica en línea** (RENAPO, SAT, IMSS): se revisa la forma, la
+  fecha y el dígito, que atrapan el error de dedo.
+
+## x-zygma-address
+
+Un domicilio de México que parte del código postal. Con el quinto dígito
+pregunta a la fuente, llena el estado y el municipio —de solo lectura— y
+ofrece las colonias del CP en una lista con buscador.
+
+```php
+use Zygma\Ui\Concerns\BuscaCodigoPostal;
+use Zygma\Ui\Rules\Domicilio;
+
+use BuscaCodigoPostal;
+
+public array $domicilio = [];
+
+public function guardar(): void
+{
+    $this->validate(Domicilio::reglas('domicilio'));
+}
+
+// En un proveedor de la aplicación: la fuente de CP.
+$this->app->singleton(CodigosPostales::class, MiFuenteDeCp::class);
+```
+
+```blade
+<x-zygma-address label="Domicilio" wire:model="domicilio" lookup-using="buscarCodigoPostal" required />
+
+{{-- Con búsqueda de dirección y solo colonias de la lista --}}
+<x-zygma-address wire:model="ubicacion" lookup-using="buscarCodigoPostal"
+    suggest-using="sugerirDireccion" place-using="detalleDireccion" strict />
+
+{{-- Con mapa de Google: el domicilio mueve el pin y el pin llena el domicilio --}}
+<x-zygma-address wire:model="domicilio" lookup-using="buscarCodigoPostal"
+    geocode-using="geocodificar" reverse-using="ubicacionInversa"
+    :map-key="config('services.google_maps.browser_key')" :map-id="config('services.google_maps.map_id')" />
+```
+
+- **Viaja en un arreglo** con claves fijas: `codigo_postal`, `estado`,
+  `municipio`, `ciudad`, `colonia`, `calle`, `numero_exterior`,
+  `numero_interior`, `lat` y `lng`. Cada campo es un `x-zygma-input` con
+  `wire:model` a su clave (sin modificadores: el motor escribe con `$set`, sin
+  peticiones) y su error sale de `domicilio.calle`, `domicilio.colonia`…
+- **La fuente la pone la aplicación**: una clase que implementa
+  `Contracts\CodigosPostales::buscar(string $cp): ?Support\CodigoPostal` y
+  devuelve el estado con el nombre de `Support\Mx::ESTADOS`. Lanza si falla.
+  El catálogo de Correos de México no se empaqueta: su licencia prohíbe
+  distribuirlo.
+- **`Concerns\BuscaCodigoPostal`** trae `buscarCodigoPostal()`: devuelve el
+  CP, null si no existe o `['error' => true]` si la fuente falló. Sin fuente
+  enlazada, null.
+- **Nunca se atora**: si el CP no existe o la fuente falla, estado, municipio
+  y colonia se desbloquean y aparece «Reintentar». Cambiar el CP vacía lo que
+  depende de él y conserva calle y números.
+- **Un registro guardado no pregunta nada al abrir**: las colonias se piden
+  al abrir la lista o al salir del CP.
+- **La colonia oficial manda.** Con una sola, queda elegida. La de una
+  sugerencia o del pin se cruza con la lista: sin acentos, mayúsculas ni
+  puntuación, con los ordinales en número y las abreviaturas de Correos
+  («Anahuac 1ra Sección» es «Anáhuac 1a Secc», «Roma Nte.» es «Roma Norte»),
+  o la única que la contiene; si no está, se abre la lista. Sin `strict` hay «Mi colonia no
+  aparece» y lo escrito se queda; con `strict`, lo que no casa vuelve a la
+  última aceptada.
+- **Buscar dirección** (`suggest-using` y `place-using`, los dos): el texto
+  da hasta 5 `{ id, principal, secundario }`; el id, las claves del domicilio
+  que sepa, con `lat` y `lng`. El número interior no se pisa. Cambiar de
+  proveedor es cambiar esos métodos de la aplicación.
+- **`geocode-using`** se llama una vez por firma, 800 ms después del último
+  cambio: sin mapa, cuando hay CP, colonia, calle y número; con mapa, desde el
+  CP, para centrarlo. Recibe `valor` y devuelve `['lat' => …, 'lng' => …]`.
+  Un mapa propio en el slot `map` lee `valor` y corrige con `ubicar(lat, lng)`.
+  Guardar la coordenada es decisión de la aplicación.
+- **El mapa (`map-key`) va en los dos sentidos.** Cambiar el domicilio mueve
+  el pin (`geocode-using`; con CP el mapa se acerca, con calle y número más).
+  Arrastrar el pin, o tocar el mapa, cambia las coordenadas y, con
+  `reverse-using` (`lat, lng` → las claves que sepa), llena calle, número, CP y
+  colonia. Con el CP ya encontrado, su estado y su municipio mandan sobre los
+  de Google; en otra calle, el número viejo se borra; el número interior no se
+  pisa. Lo que el pin llena no vuelve a geocodificarse, para que el pin no
+  brinque. A la derecha de los campos si el bloque mide 42rem o más; si no,
+  abajo.
+- **Lo que pide el mapa**:
+  - Una llave de navegador de Google con Maps JavaScript API, restringida por
+    dominio (`map-key`). La geocodificación va por los métodos de la
+    aplicación con una llave de servidor y Geocoding API: la de navegador no
+    geocodifica.
+  - Un Map ID propio en producción (`map-id`): el pin es un
+    `AdvancedMarkerElement` y lo exige. `DEMO_MAP_ID`, el de fábrica, es solo
+    para desarrollo. El mapa sigue el modo oscuro de la página al cargar.
+  - La CSP abierta a Google: `script-src`, `img-src` y `connect-src` con
+    `https://*.googleapis.com`, `https://*.gstatic.com` y `https://*.google.com`;
+    `font-src https://fonts.gstatic.com`; `style-src https://fonts.googleapis.com`;
+    `frame-src https://*.google.com` y `worker-src blob:`.
+  - Un padre que le dé ancho (un bloque, o `w-full` en un flex): con mapa el
+    bloque es un contenedor de consulta y no aporta ancho propio.
+  - Si la búsqueda usa Google Places, el mapa tiene que ser de Google: sus
+    términos no dejan pintar resultados de Places en otro mapa.
+  - Si Google Maps no carga, el domicilio se captura igual: el mapa es ayuda.
+- **`Rules\Domicilio::reglas($base, $requeridos, verificar: false)`** da una
+  regla por clave. Con `verificar`, la colonia tiene que ser del CP según la
+  fuente; si la fuente falla, no bloquea.
+- **Eventos**: `zygma-address-lookup` `{ cp, found, colonias }`,
+  `zygma-address-complete` `{ value }` y `zygma-address-located`
+  `{ lat, lng, source }` (`place`, `geocoder` o `pin`).
 
 ## x-zygma-country
 

@@ -724,8 +724,10 @@
                             {{-- Monoespaciada: cada letra del patrón mide lo que la
                                  cifra que la sustituye, así «mm» o «aaaa» caben
                                  enteros en la caja de sus cifras con cualquier
-                                 fuente. --}}
-                            class="min-w-0 bg-transparent p-0 text-center font-mono text-base sm:text-sm placeholder:text-content-subtle focus:outline-none"
+                                 fuente. Sin borde ni anillo propios: el marco es el
+                                 del campo, y @tailwindcss/forms le pondría los suyos
+                                 a cada sección. --}}
+                            class="min-w-0 border-0 bg-transparent p-0 text-center font-mono text-base shadow-none sm:text-sm placeholder:text-content-subtle focus:outline-none focus:ring-0"
                             x-bind:class="tipo === 'year' ? 'w-[4.5ch]' : 'w-[2.5ch]'"
                         >
                     </span>

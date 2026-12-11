@@ -95,6 +95,10 @@
          tramo— y entonces avisa al componente. Quien cierra desde el servidor —al
          guardar— despacha `zygma-slide-cerrar` con el `name` del panel en vez
          de apagar `open` directamente. --}}
+    {{-- **El foco espera a que la caja se vea.** La caja aparece con `x-show`,
+         que la muestra en un requestAnimationFrame: buscar el `[autofocus]` en
+         un nextTick lo encontraba oculto y el foco no llegaba (DUI-89). Dos
+         frames después de encender `visible`, la caja ya se ve. --}}
     <template x-teleport="body"><div
         x-data="{
             visible: false,
@@ -109,7 +113,7 @@
                 @endif
             },
         }"
-        x-init="$nextTick(() => { visible = true; $nextTick(() => ($el.querySelector('[autofocus]') ?? $refs.caja).focus()) })"
+        x-init="$nextTick(() => { visible = true; requestAnimationFrame(() => requestAnimationFrame(() => ($el.querySelector('[autofocus]') ?? $refs.caja).focus())) })"
         x-on:zygma-slide-cerrar.window="$event.detail?.name === @js($name) && cerrar()"
         @if ($dismiss) x-on:keydown.escape.window="cerrar()" @endif
         aria-modal="true"

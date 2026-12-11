@@ -1,6 +1,10 @@
 @props([
     'label' => null,
     'hint' => null,
+    // El «?» junto al rótulo (x-zygma-tooltip), para lo que el campo quiere
+    // decir y no tiene que estar siempre a la vista. Lo que se lee para
+    // actuar va en `hint`.
+    'tooltip' => null,
     'placeholder' => null,
     'options' => [],
     'multiple' => false,
@@ -105,7 +109,10 @@
      el campo: es lo que coloca el desplegable en una barra. --}}
 <div wire:ignore.self {{ $attributes->only('class')->class(['w-full' => ! preg_match('/(^|\s)!?w-/', (string) $attributes->get('class'))]) }}>
     @if ($label)
-        <label for="{{ $uid }}-btn" class="mb-1 block text-sm font-medium text-content">
+        {{-- Con `tooltip`, el «?» va junto al rótulo y fuera de él: dentro
+             se metería en el nombre del campo. --}}
+        <div @class(['mb-1 flex items-center gap-1.5' => $tooltip])>
+        <label for="{{ $uid }}-btn" @class(['block text-sm font-medium text-content', 'mb-1' => ! $tooltip])>
             {{ $label }}
 
             {{-- El asterisco marca lo obligatorio como el resto de los campos.
@@ -117,6 +124,10 @@
                 <span class="sr-only">{{ __('zygma-ui::select.required') }}</span>
             @endif
         </label>
+        @if ($tooltip)
+            <x-zygma-tooltip :text="$tooltip" />
+        @endif
+        </div>
     @endif
 
     <div

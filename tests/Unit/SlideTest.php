@@ -322,4 +322,16 @@ class SlideTest extends TestCase
         $this->assertStringNotContainsString('h-full', $caja);
         $this->assertStringContainsString('height: 60vh', $this->caja('height="60vh"'));
     }
+
+    /**
+     * El foco va al `[autofocus]` cuando la caja ya se ve: dos frames después
+     * de encender `visible`, porque `x-show` la muestra en un frame. En un
+     * nextTick la encontraba oculta y el foco no llegaba (DUI-89).
+     */
+    public function test_el_foco_espera_a_que_la_caja_se_vea(): void
+    {
+        $html = $this->render('<x-zygma-slide :open="true" title="Hola">cuerpo</x-zygma-slide>');
+
+        $this->assertStringContainsString("visible = true; requestAnimationFrame(() => requestAnimationFrame(() => (\$el.querySelector('[autofocus]')", $html);
+    }
 }
