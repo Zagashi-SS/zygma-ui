@@ -2,9 +2,11 @@
  * Lo propio de <x-zygma-photo>: el editor donde la foto se encuadra antes de
  * subir —mover, acercar, girar—, y el recorte que sale de él.
  *
- * Es un `<canvas>` 2D con Pointer Events, sin librerías: un recorte cuadrado
- * con la imagen debajo cabe en unas cuentas de escala y de tope, y una
- * librería de recorte trae diez veces más de lo que este campo pide.
+ * Es un `<canvas>` 2D con Pointer Events, sin librerías: un recorte con la
+ * imagen debajo cabe en unas cuentas de escala y de tope, y una librería de
+ * recorte trae diez veces más de lo que este campo pide. El marco es
+ * cuadrado, o apaisado en la proporción de una tarjeta (`proporcion`): el
+ * lienzo sale de su ancho, así que con una tarjeta también es apaisado.
  *
  * Lo que sube no es la foto elegida sino el recorte, ya del tamaño de
  * salida: el servidor recibe un archivo pequeño y listo, y la foto original
@@ -16,7 +18,8 @@
 (function () {
   // Hasta cuánto se acerca: cuatro veces lo que cubre el marco.
   const ZOOM_MAX = 4;
-  // El aire entre el marco y el borde del lienzo, en proporción del lado.
+  // El aire entre el marco y el borde del lienzo, en proporción de su ancho.
+  // La vista calcula con él el alto del lienzo antes de abrir.
   const MARGEN = 0.08;
 
   const acotar = (v, min, max) => Math.min(Math.max(v, min), max);
@@ -89,9 +92,11 @@
       let ancho = 0;
       let alto = 0;
       let nombre = "foto";
-      // El lado del lienzo y el del marco, en píxeles de CSS.
-      let lado = 0;
-      let marco = 0;
+      // Lo que miden el lienzo y el marco, en píxeles de CSS.
+      let anchoL = 0;
+      let altoL = 0;
+      let marcoX = 0;
+      let marcoY = 0;
       // Dónde está el centro de la foto respecto al del marco.
       let x = 0;
       let y = 0;
@@ -170,18 +175,18 @@
           return this.giro % 180 ? [alto, ancho] : [ancho, alto];
         },
 
-        /** Píxeles de CSS por píxel de la foto. Con zoom 1, el lado corto llena el marco. */
+        /** Píxeles de CSS por píxel de la foto. Con zoom 1, la foto cubre el marco justo. */
         escala() {
           const [w, h] = this.girada();
-          return (marco / Math.min(w, h)) * this.zoom;
+          return Math.max(marcoX / w, marcoY / h) * this.zoom;
         },
 
         /** El marco nunca enseña un hueco: la foto no se aleja más de lo que sobra. */
         ajustar() {
           const [w, h] = this.girada();
           const escala = this.escala();
-          const sobraX = Math.max(0, (w * escala - marco) / 2);
-          const sobraY = Math.max(0, (h * escala - marco) / 2);
+          const sobraX = Math.max(0, (w * escala - marcoX) / 2);
+          const sobraY = Math.max(0, (h * escala - marcoY) / 2);
           x = acotar(x, -sobraX, sobraX);
           y = acotar(y, -sobraY, sobraY);
         },
@@ -192,16 +197,21 @@
           if (!nuevo) return;
 
           // Si el lienzo cambió de tamaño, el encuadre se conserva.
-          if (lado) {
-            x *= nuevo / lado;
-            y *= nuevo / lado;
+          if (anchoL) {
+            x *= nuevo / anchoL;
+            y *= nuevo / anchoL;
           }
-          lado = nuevo;
-          marco = lado * (1 - 2 * MARGEN);
+          const margen = nuevo * MARGEN;
+          anchoL = nuevo;
+          marcoX = nuevo - 2 * margen;
+          marcoY = marcoX / (this.cfg.proporcion || 1);
+          altoL = marcoY + 2 * margen;
+          // El alto sale del ancho, con el mismo aire arriba que a los lados.
+          lienzo.style.height = altoL + "px";
 
           const densidad = window.devicePixelRatio || 1;
-          lienzo.width = Math.round(lado * densidad);
-          lienzo.height = Math.round(lado * densidad);
+          lienzo.width = Math.round(anchoL * densidad);
+          lienzo.height = Math.round(altoL * densidad);
           this.pintar();
         },
 
@@ -214,36 +224,44 @@
         },
 
         pintar() {
-          if (!fuente || !lado) return;
+          if (!fuente || !anchoL) return;
 
           this.ajustar();
           const lienzo = this.$refs.lienzo;
           const ctx = lienzo.getContext("2d");
-          const densidad = lienzo.width / lado;
-          const centro = lado / 2;
+          const densidad = lienzo.width / anchoL;
+          const cx = anchoL / 2;
+          const cy = altoL / 2;
 
           ctx.setTransform(densidad, 0, 0, densidad, 0, 0);
-          ctx.clearRect(0, 0, lado, lado);
-          this.dibujar(ctx, centro, 1);
+          ctx.clearRect(0, 0, anchoL, altoL);
+          this.dibujar(ctx, cx, cy, 1);
+
+          // El contorno del marco: un círculo, o un rectángulo con las
+          // esquinas de la tarjeta (`esquina`, en proporción de su ancho).
+          const radio = marcoX * (this.cfg.esquina || 0);
+          const contorno = () => {
+            if (this.cfg.redonda) {
+              ctx.moveTo(cx + marcoX / 2, cy);
+              ctx.arc(cx, cy, marcoX / 2, 0, Math.PI * 2);
+            } else if (radio && ctx.roundRect) {
+              ctx.roundRect(cx - marcoX / 2, cy - marcoY / 2, marcoX, marcoY, radio);
+            } else {
+              ctx.rect(cx - marcoX / 2, cy - marcoY / 2, marcoX, marcoY);
+            }
+          };
 
           // El velo: todo el lienzo menos el marco, con la regla par-impar.
           // Negro en los dos temas: es lo que queda fuera de la foto, no una
           // superficie de la interfaz.
-          const borde = centro - marco / 2;
           ctx.beginPath();
-          ctx.rect(0, 0, lado, lado);
-          if (this.cfg.redonda) {
-            ctx.moveTo(centro + marco / 2, centro);
-            ctx.arc(centro, centro, marco / 2, 0, Math.PI * 2);
-          } else {
-            ctx.rect(borde, borde, marco, marco);
-          }
+          ctx.rect(0, 0, anchoL, altoL);
+          contorno();
           ctx.fillStyle = "rgba(0, 0, 0, 0.55)";
           ctx.fill("evenodd");
 
           ctx.beginPath();
-          if (this.cfg.redonda) ctx.arc(centro, centro, marco / 2, 0, Math.PI * 2);
-          else ctx.rect(borde, borde, marco, marco);
+          contorno();
           ctx.lineWidth = 1.5;
           ctx.strokeStyle = "rgba(255, 255, 255, 0.9)";
           ctx.stroke();
@@ -252,13 +270,13 @@
         /**
          * La foto en su sitio: la misma cuenta pinta el lienzo y el recorte,
          * así lo que sale es lo que se veía. `k` lleva de píxeles del lienzo
-         * a píxeles del destino.
+         * a píxeles del destino, y (cx, cy) es el centro del marco en él.
          */
-        dibujar(ctx, centro, k) {
+        dibujar(ctx, cx, cy, k) {
           const escala = this.escala() * k;
 
           ctx.save();
-          ctx.translate(centro + x * k, centro + y * k);
+          ctx.translate(cx + x * k, cy + y * k);
           ctx.rotate((this.giro * Math.PI) / 180);
           ctx.scale(escala, escala);
           ctx.imageSmoothingEnabled = true;
@@ -301,7 +319,7 @@
             const [otro] = [...punteros.entries()].filter(([id]) => id !== e.pointerId).map(([, p]) => p);
             const separa = (p) => Math.hypot(p.x - otro.x, p.y - otro.y);
             const caja = e.currentTarget.getBoundingClientRect();
-            const medio = { x: (ahora.x + otro.x) / 2 - caja.left - lado / 2, y: (ahora.y + otro.y) / 2 - caja.top - lado / 2 };
+            const medio = { x: (ahora.x + otro.x) / 2 - caja.left - anchoL / 2, y: (ahora.y + otro.y) / 2 - caja.top - altoL / 2 };
 
             x += (ahora.x - antes.x) / 2;
             y += (ahora.y - antes.y) / 2;
@@ -321,8 +339,8 @@
           // Exponencial: cada muesca acerca la misma proporción, cerca o lejos.
           this.acercar(
             this.zoom * Math.exp(-e.deltaY * 0.0015),
-            e.clientX - caja.left - lado / 2,
-            e.clientY - caja.top - lado / 2,
+            e.clientX - caja.left - anchoL / 2,
+            e.clientY - caja.top - altoL / 2,
           );
         },
 
@@ -368,21 +386,23 @@
           if (!fuente || this.aplicando) return;
           this.aplicando = true;
 
-          const salida = this.cfg.salida;
+          // `salida` es el ancho; el alto sale de la proporción del marco.
+          const salidaX = this.cfg.salida;
+          const salidaY = Math.round((salidaX * marcoY) / marcoX);
           const lienzo = document.createElement("canvas");
-          lienzo.width = salida;
-          lienzo.height = salida;
+          lienzo.width = salidaX;
+          lienzo.height = salidaY;
           const ctx = lienzo.getContext("2d");
 
           // Un JPEG no tiene transparencia: lo que una PNG deja sin pintar
           // saldría negro.
           if (this.cfg.formato === "jpeg") {
             ctx.fillStyle = "#fff";
-            ctx.fillRect(0, 0, salida, salida);
+            ctx.fillRect(0, 0, salidaX, salidaY);
           }
 
           this.ajustar();
-          this.dibujar(ctx, salida / 2, salida / marco);
+          this.dibujar(ctx, salidaX / 2, salidaY / 2, salidaX / marcoX);
 
           const tipo = "image/" + this.cfg.formato;
           const blob = await new Promise((ok) => lienzo.toBlob(ok, tipo, this.cfg.calidad));

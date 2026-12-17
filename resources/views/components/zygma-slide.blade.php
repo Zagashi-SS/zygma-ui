@@ -115,7 +115,10 @@
         }"
         x-init="$nextTick(() => { visible = true; requestAnimationFrame(() => requestAnimationFrame(() => ($el.querySelector('[autofocus]') ?? $refs.caja).focus())) })"
         x-on:zygma-slide-cerrar.window="$event.detail?.name === @js($name) && cerrar()"
-        @if ($dismiss) x-on:keydown.escape.window="cerrar()" @endif
+        {{-- Un `<dialog>` modal encima (el editor de x-zygma-photo,
+             x-zygma-dialogs, la paleta) se queda su Escape: el keydown llega
+             aquí antes de que él se cierre, y cerraría también esta. --}}
+        @if ($dismiss) x-on:keydown.escape.window="document.querySelector('dialog:modal') || cerrar()" @endif
         aria-modal="true"
         role="dialog"
         aria-labelledby="{{ $name }}-titulo"

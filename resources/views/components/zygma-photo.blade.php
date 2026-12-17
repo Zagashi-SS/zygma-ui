@@ -8,10 +8,12 @@
     archivo temporal: el componente necesita `WithFileUploads`. La foto ya
     guardada llega por `url` y la borra la aplicación con `remove`.
 
-    El recorte es siempre cuadrado. `shape` decide cómo se enseña y qué
-    marco lleva el editor: redondo para una persona, cuadrado para una marca,
-    como en x-zygma-avatar y en x-zygma-delete. Guardar un círculo sería
-    guardar esquinas vacías; el círculo lo pone quien pinta la foto.
+    `shape` decide cómo se enseña y qué marco lleva el editor: redondo para
+    una persona, cuadrado para una marca, como en x-zygma-avatar y en
+    x-zygma-delete, y `card` para la foto de una tarjeta, apaisada en la
+    proporción de x-zygma-card y con sus esquinas. En redondo el recorte
+    también es cuadrado: guardar un círculo sería guardar esquinas vacías, y
+    el círculo lo pone quien pinta la foto.
 
     Contrato y trampas en la skill `zygma-ui-components`.
 --}}
@@ -29,9 +31,14 @@
     // De quién es. Sin foto, su inicial, como en x-zygma-avatar; sin nombre,
     // una silueta.
     'record' => null,
-    // `round` para una persona, `square` para lo que tiene marca.
+    // El dibujo de la cara sin foto, en lugar de la silueta: lo de algo que
+    // no es una persona, como `svg('lucide-landmark')` para un banco. Es
+    // marcado, como el `icon` de x-zygma-avatar, y gana a la inicial.
+    'icon' => null,
+    // `round` para una persona, `square` para lo que tiene marca, `card`
+    // para la foto de una tarjeta.
     'shape' => 'round',
-    // El lado del recorte que sube, en píxeles.
+    // El lado del recorte que sube, en píxeles; con `card`, el largo.
     'output' => 512,
     // En qué se guarda: jpeg, webp o png. El JPEG no tiene transparencia: lo
     // que una PNG deje sin pintar sale en blanco.
@@ -56,7 +63,17 @@
     $describe = $pieza->describe($hint);
 
     $apagado = (bool) $attributes->get('disabled');
-    $cuadrada = $shape === 'square';
+    $forma = in_array($shape, ['round', 'square', 'card'], true) ? $shape : 'round';
+    $cuadrada = $forma === 'square';
+    $tarjeta = $forma === 'card';
+    // ISO/IEC 7810 ID-1, la de x-zygma-card: 85,60 × 53,98 mm y esquinas del
+    // 3,72 % del ancho.
+    $proporcion = $tarjeta ? 85.6 / 53.98 : 1;
+    $redondeo = match ($forma) {
+        'round' => 'rounded-full',
+        'square' => 'rounded-md',
+        'card' => 'rounded-[3.72cqw]',
+    };
     $formato = in_array($format, ['jpeg', 'webp', 'png'], true) ? $format : 'jpeg';
 
     // La subida temporal que sigue en la propiedad gana a la guardada,
@@ -72,7 +89,9 @@
         // El evento que sale al quitar, para quien no lo oye por Livewire.
         'evento' => 'zygma-photo-remove',
         'apagado' => $apagado,
-        'redonda' => ! $cuadrada,
+        'redonda' => $forma === 'round',
+        'proporcion' => $proporcion,
+        'esquina' => $tarjeta ? 0.0372 : 0,
         // Acotada: es el lado de un lienzo, y uno de 20 000 px tumba la pestaña.
         'salida' => max(64, min(2048, (int) $output)),
         'formato' => $formato,
@@ -158,9 +177,24 @@
              y la foto va encima cuando la hay. Mide 80 px y no uno de los
              cuatro tamaños del avatar: aquí la cara es lo que se está
              eligiendo, no el acompañante de un nombre. --}}
-        <span class="relative inline-flex shrink-0">
-            <x-zygma-avatar :label="$record" :icon="$silueta" :square="$cuadrada" size="lg"
-                           style="--zygma-avatar-tam: 5rem; --zygma-avatar-letra: 1.75rem" />
+        {{-- Con `card`, la cara es la tarjeta: 128 px de ancho, sin inicial,
+             con el contorno de una tarjeta mientras no hay foto. --}}
+        <span @class(['relative inline-flex shrink-0', '@container w-32' => $tarjeta])>
+            @if ($tarjeta)
+                <span class="flex aspect-[85.6/53.98] w-full items-center justify-center rounded-[3.72cqw] bg-panel-alt text-content-subtle ring-1 ring-line ring-inset">
+                    {{-- El `icon` reemplaza también el contorno de tarjeta. `{{ }}`
+                         deja pasar un `Htmlable` y escapa un texto, como en
+                         x-zygma-avatar. --}}
+                    @if (filled($icon))
+                        <span class="inline-flex [&>svg]:size-7" data-photo-icon>{{ $icon }}</span>
+                    @else
+                        <svg class="size-7" {!! $trazo !!}><rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/></svg>
+                    @endif
+                </span>
+            @else
+                <x-zygma-avatar :label="$record" :icon="filled($icon) ? $icon : $silueta" :square="$cuadrada" size="lg"
+                               style="--zygma-avatar-tam: 5rem; --zygma-avatar-letra: 1.75rem" />
+            @endif
             {{-- Con su propio fondo: un logotipo con transparencia dejaría
                  ver la inicial de debajo. La guardada trae su `src` desde el
                  servidor, para que no parpadee la inicial al cargar; la
@@ -170,12 +204,12 @@
                 x-show="cara" @unless ($archivo['url'] ?? null) x-cloak @endunless
                 x-bind:src="cara" @if ($archivo && ! $archivo['temporal']) src="{{ $archivo['url'] }}" @endif
                 alt="" decoding="async"
-                @class(['absolute inset-0 size-full bg-panel-alt object-cover', 'rounded-md' => $cuadrada, 'rounded-full' => ! $cuadrada])
+                class="absolute inset-0 size-full bg-panel-alt object-cover {{ $redondeo }}"
             >
             {{-- Mientras sube, un velo con el giro de x-zygma-btn: la foto ya
                  se ve, pero todavía no está. --}}
             <span x-show="estado === 'subiendo'" x-cloak
-                  @class(['absolute inset-0 flex items-center justify-center bg-black/45 text-white', 'rounded-md' => $cuadrada, 'rounded-full' => ! $cuadrada])>
+                  class="absolute inset-0 flex items-center justify-center bg-black/45 text-white {{ $redondeo }}">
                 <svg class="size-5 animate-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
             </span>
         </span>
@@ -264,7 +298,12 @@
                 tabindex="0"
                 role="img"
                 aria-label="{{ __('zygma-ui::photo.canvas') }}"
-                class="mx-auto block aspect-square w-full max-w-[22rem] cursor-grab touch-none rounded-xl bg-canvas select-none
+                @if ($tarjeta)
+                    {{-- El alto antes de abrir, con el MARGEN de zygma-photo.js:
+                         el motor lo vuelve a medir y manda el suyo. --}}
+                    style="aspect-ratio: {{ round(1 / (0.84 / $proporcion + 0.16), 4) }}"
+                @endif
+                class="mx-auto block w-full max-w-[22rem] cursor-grab touch-none rounded-xl bg-canvas select-none {{ $tarjeta ? '' : 'aspect-square' }}
                        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 active:cursor-grabbing
                        dark:focus-visible:outline-primary-500"
                 x-on:pointerdown="agarrar($event)"

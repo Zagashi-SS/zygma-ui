@@ -919,21 +919,34 @@ Comparte con `x-zygma-file` la subida y sus dos verdades (`zygma-upload.js`):
 `WithFileUploads`, propiedad sin tipo, los eventos de Livewire, `url`,
 `remove` y `zygma-photo-remove`. Lo suyo es el editor.
 
-**El recorte es cuadrado, también en redondo.** `shape` es `round` para una
-persona y `square` para una marca, como en `x-zygma-avatar` y `x-zygma-delete`:
-decide cómo se enseña y qué marco lleva el editor. Guardar un círculo sería
-guardar esquinas vacías; el círculo lo pone quien pinta la foto.
+**`shape` decide el marco, la cara y el recorte.** `round` para una persona
+y `square` para una marca, como en `x-zygma-avatar` y `x-zygma-delete`; los dos
+recortan un cuadrado, también en redondo: guardar un círculo sería guardar
+esquinas vacías, y el círculo lo pone quien pinta la foto. `card` es la foto
+de una tarjeta física: el recorte sale apaisado en la proporción ISO ID-1 de
+`x-zygma-card` (85,60 × 53,98 mm), y el marco del editor y la cara llevan sus
+esquinas, del 3,72 % del ancho.
+
+```blade
+<x-zygma-photo label="Imagen de la tarjeta" wire:model="cardImage"
+              :url="$product->card_image_url" shape="card" format="png" />
+```
+
+La cara de `card` mide 128 px de ancho y no lleva inicial: sin foto enseña el
+contorno de una tarjeta. Lo guardado se pinta con las mismas esquinas, que
+son relativas al ancho: `@container` en la caja y `rounded-[3.72cqw]` en la
+imagen.
 
 **La original no sale del navegador.** Llega un archivo de `output` píxeles
-de lado (512; de 64 a 2048) en `format` (`jpeg`, `webp` o `png`) y `quality`
+de lado (512; de 64 a 2048; con `card`, el lado largo) en `format` (`jpeg`, `webp` o `png`) y `quality`
 (0.9): no hay nada que redimensionar en el servidor, pero **se valida igual**
 (`image`, `max`). El JPEG no tiene transparencia: lo que una PNG deje sin
 pintar sale en blanco; para un logotipo, `format="png"`.
 
 - **Canvas 2D y Pointer Events, sin librerías.** Un dedo o el ratón mueven,
   dos dedos o la rueda acercan hacia donde apuntan, y el control llega a 4×.
-  El marco nunca enseña un hueco: con zoom 1 el lado corto lo llena, así que
-  un logotipo apaisado no cabe entero.
+  El marco nunca enseña un hueco: con zoom 1 la foto lo cubre justo, así que
+  un logotipo apaisado no cabe entero en un marco cuadrado.
 - **EXIF.** Un celular guarda los píxeles como cayeron en el sensor y apunta
   el giro en una etiqueta: `createImageBitmap` con `imageOrientation:
   "from-image"` la aplica, y donde no existe, un `<img>` hace lo mismo.
@@ -943,8 +956,14 @@ pintar sale en blanco; para un logotipo, `format="png"`.
 - **Con el teclado**: el lienzo recibe el foco al abrir; las flechas mueven
   (con Mayús, de a poco) y más y menos acercan. Escape cancela.
 - **`record`** es de quién es: sin foto se ve su inicial; sin nombre, una
-  silueta. La cara mide 80 px y no uno de los cuatro tamaños del avatar: aquí
-  es lo que se elige, no el acompañante de un nombre.
+  silueta. **`icon`** cambia la silueta por el dibujo de lo que se sube, como
+  un banco para el logotipo de una institución. Es marcado, como el `icon` de
+  `x-zygma-avatar`: `:icon="svg('lucide-landmark')"`. Un texto se escapa y se
+  lee tal cual, así que `icon="lucide-landmark"` pinta esas letras. Con
+  `record` también gana a la inicial, como en el avatar, y con
+  `shape="card"` reemplaza el contorno de tarjeta. La cara mide 80 px y no
+  uno de los cuatro tamaños del avatar: aquí es lo que se elige, no el
+  acompañante de un nombre.
 - **Quitar no pide confirmación**: se deshace eligiendo otra.
 - Lo que no se puede leer —un HEIC en Chrome, un archivo roto— se dice bajo
   los botones, sin abrir el editor.
@@ -1065,7 +1084,7 @@ $query->when($this->fecha['from'] ?? null, fn ($q, $d) => $q->whereDate('created
   son «entre». «En los últimos N días» solo se conserva si lo eligió el usuario.
 - **Los atajos van por `shortcuts`**, por clave. Por defecto miran al pasado
   (`today`, `yesterday`, `this_week`, `this_month`, `last_month`,
-  `last_30_days`); para un vencimiento, `tomorrow`, `this_weekend`,
+  `last_30_days`); también hay `last_week` y `last_15_days`; para un vencimiento, `tomorrow`, `this_weekend`,
   `next_week`, `in_2_weeks`, `in_4_weeks`. Cuentan desde `today`, que por
   defecto es el de la aplicación.
 - Mide 32 px, el alto de los controles de zygmatables.
@@ -1712,6 +1731,9 @@ antes de algo que no se deshace; quien pide menos movimiento no la ve.
 Sin `dismiss` no se emite ningún gancho de Livewire: ni Escape, ni clic en el
 telón. Para una decisión que hay que tomar y no esquivar.
 
+Escape no cierra mientras haya un `<dialog>` modal abierto encima, como el
+editor de `x-zygma-photo`: ese Escape es suyo (DUI-93, lo cuenta `x-zygma-slide`).
+
 ## x-zygma-delete
 
 La confirmación de eliminar un registro, sobre `x-zygma-dialog` centrado y con
@@ -1754,6 +1776,94 @@ compara el servidor.
 expresión del clic de confirmar. El slot va entre las viñetas y la palabra,
 para una línea de más, como un enlace a soporte.
 
+## x-zygma-institution-request
+
+«¿No encuentras tu banco?»: pedir una institución que no está en el catálogo.
+Lleva el nombre, el sitio y el tipo, y mientras se escribe el nombre la
+aplicación busca en su catálogo y ofrece la que encuentre. Solo registra la
+institución, sin producto.
+
+```blade
+<x-zygma-institution-request
+    :open="$solicitando"
+    dismiss="cerrarSolicitud"
+    wire:model="solicitud"
+    wire:submit="enviarSolicitud"
+    :match="$sugerida"
+    match-action="elegirSugerida"
+    :sent="$enviada"
+/>
+```
+
+**Viaja en un arreglo, con un `wire:model` por clave**, como x-zygma-address:
+`solicitud.name` con `live.debounce.300ms` y `solicitud.website` con
+`live.blur` (viaja al salir del campo), para que el servidor busque por
+cualquiera de los dos, y `solicitud.type` sin modificadores. `type` vacío es «No
+sé», así que la propiedad nace con `'type' => ''`: con `null` no hay ninguno
+marcado. Los errores salen por clave.
+
+**`match` lo calcula la aplicación** con el nombre y el sitio en vivo: null, o `name`,
+`logo` (una URL), `color` (el de su marca) y `detail`, un dato corto como el
+dominio, que sale junto a «Ya está en el catálogo». Con él aparece como una fila
+del catálogo, gris y con el borde de los campos: la marca va solo en el logo o,
+sin él, en la inicial teñida de su color. Se enciende el índice de la rueda y «Sí,
+es este» corre `match-action`.
+
+**El envío es el del formulario**, y el pie va dentro, así que Livewire
+desactiva el botón mientras viaja. Con `sent`, la confirmación ocupa el lugar
+del formulario y su botón Listo corre `dismiss`, igual que Escape, el telón y
+Cancelar.
+
+`types` reemplaza la lista (valor y rótulo; `''` es «No sé»). Cada tipo es una
+tarjeta de `x-zygma-choice` en tono `primary`; los cinco de fábrica traen su
+icono de lucide y uno nuevo lleva el de una institución. Sin `svg()`, la
+tarjeta pone la inicial. `title`,
+`description` y `tone` (`info` por defecto) cambian la cabecera.
+
+## x-zygma-institution-notices
+
+Lo que la administración resolvió de las solicitudes de institución, en el
+diálogo que la aplicación abre una vez al iniciar sesión. Tiene dos caras y
+pinta una: con `requests`, la de la administración; si no, la de quien pidió.
+
+```blade
+{{-- Quien pidió --}}
+<x-zygma-institution-notices
+    :open="$avisando"
+    dismiss="cerrarAvisos"
+    :items="$avisos"
+    answer-action="marcarLeido"
+/>
+
+{{-- La administración --}}
+<x-zygma-institution-notices
+    :open="$avisando"
+    dismiss="cerrarAvisos"
+    :requests="$porRevisar"
+    review-action="irALaCola"
+/>
+```
+
+**Cada aviso** lleva `id`, `tone` (`ready`, que ya está en el catálogo, o
+`declined`, que no se agregó), `title`, `message` y `match`: null, o `name`,
+`logo` (una URL) y `color`, como el de x-zygma-institution-request. La
+institución sale como en su fila: el logo o la inicial teñida de su color, y
+en gris sin color. Un sello en la esquina dice el tono.
+
+**Se recorren de uno en uno.** «Sí, es este» responde a `ready` y «Entendido»
+a `declined`; los dos corren `answer-action` con el id y pasan al siguiente,
+y la caja toma el tono del de enfrente. El recorrido vive en Alpine y la caja
+lleva `wire:ignore`: da igual si la aplicación quita el leído de `items` o lo
+deja. Con el último respondido, cerrar es cosa de la aplicación (`open`).
+
+**Cada solicitud** lleva `name`, el que escribió quien la pidió, y `match`, la
+institución del catálogo a la que se parece, o null. Su única acción es
+Revisar, que corre `review-action`.
+
+La X, Escape y el telón corren `dismiss` sin marcar nada. `title` cambia el
+rótulo de la cara que se pinta. Detrás va la rueda de
+x-zygma-institution-request (`parts/rueda`), que gira una muesca por respuesta.
+
 ## x-zygma-slide
 
 El mismo diálogo anclado a un costado y a todo el alto. Trae su anatomía
@@ -1783,6 +1893,15 @@ daría dos superficies que se separan la primera vez que alguien calibre una.
 
 **Sin `dismiss` no dibuja el aspa** ni escucha la tecla de escape: un panel que
 no sabe cerrarse no debe prometer que sí.
+
+**Escape es del `<dialog>` modal que esté encima.** El slide oye Escape en
+`window`, y el `keydown` llega ahí antes de que un `<dialog>` nativo se cierre
+con él: sin guarda, cancelar el recorte de un `x-zygma-photo` dentro de una Hoja
+cerraría también la Hoja y, con un `dismiss` que reinicia el formulario, se
+perdería lo escrito (DUI-93). Mientras haya un `dialog:modal` abierto (el
+editor de `x-zygma-photo`, la vista de `x-zygma-file`, `x-zygma-dialogs`, la
+paleta, el área grande de `x-zygma-input`), el slide no se cierra con Escape.
+`x-zygma-dialog` e `x-zygma-inspector` hacen lo mismo.
 
 **Al abrir, el foco va al `[autofocus]` del cuerpo**, o a la caja si no hay
 ninguno. Lo busca dos frames después de mostrarla, porque `x-show` la enseña en
@@ -2292,7 +2411,8 @@ el inspector abierto. Es el de Bitácora › Actividad. Para lo que interrumpe,
 - **Va como hermano del contenido, en un `flex` en fila.** En `lg` mide 23rem
   y empuja; por debajo entra por encima desde la derecha, con telón.
 - **`close` es una expresión de Alpine** y llega a la equis, al telón y a
-  Escape. Sin ella, no hay ninguno de los tres.
+  Escape. Sin ella, no hay ninguno de los tres. Escape no cierra mientras haya
+  un `<dialog>` modal abierto encima, como en `x-zygma-slide`.
 - **El ancho no se anima:** el contenido de al lado se encogería cuadro a
   cuadro, recortando sus textos. Entra con movimiento el contenido del panel,
   y sólo al aparecer.
@@ -3415,3 +3535,51 @@ Lleva `aria-hidden` y el retrato va con `alt=""`. En los 13 usos el nombre va
 siempre al lado, así que anunciarla lo diría dos veces —y con el retrato, lo
 diría con la URL del archivo. Si alguna vez va sola, el nombre se pone en lo
 que la envuelve.
+
+## x-zygma-product-icon
+
+La cara de un producto financiero, al lado de su nombre: lo que el avatar es a
+una persona. Sale de la tabla de Instituciones de la app de origen, donde al desplegar
+una institución cada producto era solo su nombre en texto plano (DUI-91).
+
+### Lo que dice
+
+Una tarjeta en miniatura, con la proporción de una de verdad:
+
+| `type` | Dibujo | Fondo |
+| --- | --- | --- |
+| `debit` | La tarjeta, con chip y red | El degradado de `color` |
+| `credit` | La misma tarjeta | El degradado de `color` |
+| `savings` | La alcancía, sin chip ni red | El degradado de `color` |
+
+Débito y crédito se ven igual: el tipo lo dice su columna, no la tarjeta. `type`
+acepta también el enum de la app (un `BackedEnum` con esos valores); otro
+valor cae a `debit`. Sin `color`, la tarjeta neutra del panel.
+
+### La red es de la app
+
+La red de pago va en el slot `badge`, abajo a la derecha, en una franja que el
+logotipo llena a lo alto con `h-full`. El paquete no trae logotipos ajenos (lo
+mismo que `<x-zygma-card>`), así que el de Visa o Mastercard lo pone quien lo
+usa:
+
+```blade
+<x-zygma-product-icon type="credit" :color="$institucion->brand_color">
+    <x-slot:badge><x-app.red :red="$producto->network" class="h-full" /></x-slot:badge>
+</x-zygma-product-icon>
+```
+
+El slot hereda la tinta de la tarjeta: blanca sobre un color oscuro y oscura
+sobre uno claro. Un logotipo de una tinta (el de Visa) en `currentColor` se lee
+sobre cualquier institución; uno más ancho que alto puede quedarse en una
+parte de la franja (`h-[62%]`).
+
+**El ahorro no lleva chip ni red**, aunque se le pase: no tiene tarjeta. Va en
+el color de su institución, porque es suyo, con la alcancía al centro en la
+tinta de la tarjeta; la alcancía basta para distinguirlo de sus tarjetas.
+
+### Escala y accesibilidad
+
+`sm` de 40px de ancho (el defecto) y `md` de 56px: de alto, casi lo del avatar
+en una fila y en una ficha. Es decorativo (`aria-hidden`): el nombre del
+producto va siempre al lado.

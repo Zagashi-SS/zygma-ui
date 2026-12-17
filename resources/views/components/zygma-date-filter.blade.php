@@ -72,7 +72,8 @@
         'en_semanas' => '<path d="M16 14v2.2l1.6 1"/><path d="M16 2v3"/><path d="M21 7.338V5a2 2 0 00-2-2H5a2 2 0 00-2 2v14a2 2 0 002 2h2.338"/><path d="M3 9h5.859"/><path d="M8 2v3"/><circle cx="16" cy="16" r="6"/>',
         'custom' => '<path d="M13 21h8"/><path d="m15 5 4 4"/><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/>',
     ];
-    $iconos['last_30_days'] = $iconos['days'] = $iconos['last'];
+    $iconos['last_week'] = $iconos['last_month'];
+    $iconos['last_15_days'] = $iconos['last_30_days'] = $iconos['days'] = $iconos['last'];
     $iconos['in_2_weeks'] = $iconos['in_4_weeks'] = $iconos['en_semanas'];
 
     $config = [
@@ -174,6 +175,8 @@
                 this_week: () => this.armar('between', null, this.mas(hoy, -lunes), hoy),
                 this_month: () => this.armar('between', null, mes, hoy),
                 last_month: () => this.armar('between', null, finPasado.slice(0, 8) + '01', finPasado),
+                last_week: () => this.armar('between', null, this.mas(hoy, -lunes - 7), this.mas(hoy, -lunes - 1)),
+                last_15_days: () => this.armar('last', null, null, null, 15),
                 last_30_days: () => this.armar('last', null, null, null, 30),
                 tomorrow: () => this.armar('on', this.mas(hoy, 1)),
                 // El sábado de este fin de semana: el que viene, o el que está en curso.

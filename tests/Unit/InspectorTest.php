@@ -50,8 +50,9 @@ class InspectorTest extends TestCase
     {
         $abierto = $this->marcado('<x-zygma-inspector title="X" close="elegida = null" />');
 
-        $this->assertSame(3, substr_count($abierto, '="elegida = null"'));
-        $this->assertStringContainsString('x-on:keydown.escape.window="elegida = null"', $abierto);
+        // La equis y el telón, tal cual; Escape, detrás de la guarda del dialog modal (DUI-93).
+        $this->assertSame(2, substr_count($abierto, '="elegida = null"'));
+        $this->assertStringContainsString('x-on:keydown.escape.window="if (! document.querySelector(\'dialog:modal\')) { elegida = null }"', $abierto);
 
         $fijo = $this->marcado('<x-zygma-inspector title="X" />');
         $this->assertStringNotContainsString('x-on:click', $fijo);

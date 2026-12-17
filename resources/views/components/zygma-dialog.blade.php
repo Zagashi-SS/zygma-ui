@@ -33,7 +33,8 @@
         @if (! $inline)
             x-data="{ visible: false }"
             x-init="$nextTick(() => { visible = true; $nextTick(() => ($el.querySelector('[autofocus]') ?? $refs.caja).focus()) })"
-            @if ($dismiss) x-on:keydown.escape.window="$wire.{{ $dismiss }}()" @endif
+            {{-- Escape de un `<dialog>` modal abierto encima es suyo, no de esta caja. --}}
+            @if ($dismiss) x-on:keydown.escape.window="document.querySelector('dialog:modal') || $wire.{{ $dismiss }}()" @endif
             aria-modal="true"
         @endif
         @class([

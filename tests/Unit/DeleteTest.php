@@ -109,6 +109,6 @@ class DeleteTest extends TestCase
         $this->assertStringContainsString("\$wire.entangle('deleteConfirmation')", $html);
         $this->assertStringContainsString('wire:click="cancelDelete"', $html);
         $this->assertStringContainsString('wire:click="softDelete(&#039;7&#039;)"', $html);
-        $this->assertStringContainsString('x-on:keydown.escape.window="$wire.cancelDelete()"', $html);
+        $this->assertStringContainsString('x-on:keydown.escape.window="document.querySelector(\'dialog:modal\') || $wire.cancelDelete()"', $html);
     }
 }

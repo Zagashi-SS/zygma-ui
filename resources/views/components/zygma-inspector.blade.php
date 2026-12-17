@@ -76,7 +76,9 @@
         'max-lg:transition-transform max-lg:duration-300 max-lg:starting:translate-x-full motion-reduce:transition-none' => $close,
     ]) }}
     @if ($title) aria-label="{{ $title }}" @endif
-    @if ($close) x-on:keydown.escape.window="{{ $close }}" @endif
+    {{-- Con `if`: `close` es una expresión cualquiera, y una asignación no
+         cabe detrás de un `||`. Escape de un `<dialog>` modal encima es suyo. --}}
+    @if ($close) x-on:keydown.escape.window="if (! document.querySelector('dialog:modal')) { {{ $close }} }" @endif
     @if ($resizable) style="--zygma-w: var({{ $variable }}, 23rem)" @endif
 >
     @if ($resizable)

@@ -114,7 +114,7 @@ class SlideTest extends TestCase
         $html = $this->render('<x-zygma-slide :open="true" dismiss="cerrar" title="Hola">cuerpo</x-zygma-slide>');
 
         $this->assertStringContainsString('aria-label="Cerrar"', $html);
-        $this->assertStringContainsString('keydown.escape.window="cerrar()"', $html);
+        $this->assertStringContainsString('keydown.escape.window="document.querySelector(\'dialog:modal\') || cerrar()"', $html);
         $this->assertStringContainsString('x-on:click="cerrar()"', $html);
         $this->assertStringContainsString('$wire.cerrar()', $html);
     }
