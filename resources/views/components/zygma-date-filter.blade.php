@@ -206,11 +206,17 @@
             return v.date ? this.corta(v.date) : this.cfg.text.choose;
         },
 
+        // «En los últimos 30 días» no dice desde cuándo: el valor lleva sus fechas.
+        get textoRango() {
+            const v = this.v;
+            return v?.op === 'last' ? this.rango(v.from, v.to) : '';
+        },
+
         get opciones() {
             if (this.menu === 'op') return this.cfg.ops.map(o => ({ ...o, hint: '' }));
             const enDias = this.v?.op === 'last';
             const personal = { key: 'custom', label: enDias ? this.cfg.text.otherDays : this.cfg.text.custom, hint: '', aparte: true };
-            if (enDias) return [...[7, 30, 90].map(n => ({ key: 'n' + n, icon: 'days', label: this.cfg.text.days.replace(':n', n), hint: '' })), personal];
+            if (enDias) return [...[7, 15, 30, 90].map(n => ({ key: 'n' + n, icon: 'days', label: this.cfg.text.days.replace(':n', n), hint: '' })), personal];
             return [...this.cfg.shortcuts.map(s => ({ ...s, hint: this.pista(s.key) })), personal];
         },
 
@@ -390,9 +396,11 @@
             x-on:keydown.arrow-down.prevent="abrir('valor')"
             aria-haspopup="listbox"
             x-bind:aria-expanded="menu === 'valor'"
-            class="{{ $segmento }} font-medium text-content tabular-nums"
-            x-text="textoValor"
-        ></button>
+            class="{{ $segmento }} gap-2 font-medium text-content tabular-nums"
+        >
+            <span x-text="textoValor"></span>
+            <span x-show="textoRango" class="font-normal text-content-subtle" x-text="textoRango"></span>
+        </button>
 
         @if ($removable)
             <button
