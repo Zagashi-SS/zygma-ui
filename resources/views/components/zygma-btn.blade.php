@@ -2,6 +2,9 @@
     'variant' => 'primary',
     'target' => null,
     'href' => null,
+    // Con `href`, abre el enlace en otra pestaña. `target` no sirve para eso:
+    // es el método de Livewire que hace girar el botón.
+    'newTab' => false,
     'type' => 'submit',
     'size' => 'sm',
     // Radio completo, para los botones sueltos de una barra delgada (DUI-14).
@@ -93,7 +96,7 @@
          este paquete Livewire sólo aparece si alguien lo pide. Quien quiera
          navegación de Livewire lo escribe al usar el componente, igual que lo
          escribiría en un `<a>`, y la bolsa de atributos lo lleva. --}}
-    @if ($href) href="{{ \Zygma\Ui\Support\Url::safe($href) ?? '#' }}" @else type="{{ $type }}" @endif
+    @if ($href) href="{{ \Zygma\Ui\Support\Url::safe($href) ?? '#' }}" @if ($newTab) target="_blank" rel="noopener noreferrer" @endif @else type="{{ $type }}" @endif
     @if ($target) wire:loading.attr="disabled" wire:loading.class="zygma-btn-cargando" wire:target="{{ $target }}" @endif
     {{ $attributes->class([$base, $alto, $variants[$variant] ?? $variants['ghost'], 'border border-line hover:border-content-subtle' => $pill && $variant === 'ghost']) }}
 >

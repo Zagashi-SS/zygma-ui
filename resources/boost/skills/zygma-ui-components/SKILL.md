@@ -1028,6 +1028,7 @@ Un formulario se queda con el tamaño de siempre.
 - `x-zygma-input` y `x-zygma-select` aceptan `sm` y `xs`; sin `size`, 36 px.
 - `x-zygma-fold` y `x-zygma-date-filter` miden 32 px de base y aceptan `xs`.
 - `x-zygma-btn` mide 32 de base (`sm`) y acepta `xs`; `md`, 38.
+- `x-zygma-btn` con `href` abre en otra pestaña con `new-tab`. `target` no sirve para eso: es el método de Livewire que hace girar el botón.
 - `variant="secondary"` es la acción que acompaña a la principal en un pie
   —Cancelar, Guardar y agregar otro—: el cristal de `zygma-dialog-chrome` con
   borde, para que junto al primario no se lea como texto suelto. Sin
